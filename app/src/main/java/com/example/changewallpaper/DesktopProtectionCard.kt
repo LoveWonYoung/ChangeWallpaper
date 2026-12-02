@@ -53,26 +53,19 @@ internal fun DesktopProtectionCard(
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = if (!enabled || granted) MaterialTheme.colorScheme.surface.copy(alpha = 0.96f) else MaterialTheme.colorScheme.secondaryContainer,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        shape = RoundedCornerShape(20.dp),
+        color = if (!enabled || granted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer,
+        shadowElevation = 0.dp,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .padding(end = 10.dp)
-                        .size(width = 4.dp, height = 18.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.tertiary
-                                )
-                            )
-                        )
+                        .size(width = 3.dp, height = 14.dp)
+                        .clip(RoundedCornerShape(1.5.dp))
+                        .background(MaterialTheme.colorScheme.primary)
                 )
                 Text(
                     when {
@@ -82,7 +75,7 @@ internal fun DesktopProtectionCard(
                     },
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Switch(checked = enabled, onCheckedChange = onEnabledChange)
             }
@@ -92,10 +85,15 @@ internal fun DesktopProtectionCard(
                     granted -> "游戏、其他应用、锁屏或无法确认桌面时均跳过更换，自动任务在下个检查周期再尝试。"
                     else -> "请开启“使用情况访问权限”，用于在本机判断当前是否为桌面。未授权时不会更换壁纸。"
                 },
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (enabled) {
-                Text("应用内手动更换同样受此限制。请返回桌面等待自动更换，或使用桌面快捷方式。", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "应用内手动更换同样受此限制。请返回桌面等待自动更换，或使用桌面快捷方式。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedButton({
                     settingsError = ""
                     val opened = runCatching {

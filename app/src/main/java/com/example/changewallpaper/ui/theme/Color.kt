@@ -2,45 +2,69 @@ package com.example.changewallpaper.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val LavenderLightPrimary = Color(0xFF6C4AB6)
-val LavenderLightSecondary = Color(0xFF625B71)
-val LavenderLightTertiary = Color(0xFF825272)
-val LavenderLightContainer = Color(0xFFEDE7F6)
-val LavenderLightBackground = Color(0xFFFBF8FD)
-val LavenderLightSurface = Color(0xFFFFFFFF)
-val LavenderLightSurfaceVariant = Color(0xFFE8E2EE)
+// High-End White Minimalist Palette (Default)
+val MinimalLightPrimary = Color(0xFF141414)
+val MinimalLightSecondary = Color(0xFF525256)
+val MinimalLightTertiary = Color(0xFF3A3A3C)
+val MinimalLightContainer = Color(0xFFEBEBE8)
+val MinimalLightBackground = Color(0xFFF7F7F5)
+val MinimalLightSurface = Color(0xFFFFFFFF)
+val MinimalLightSurfaceVariant = Color(0xFFF0F0ED)
+val MinimalLightOnSurface = Color(0xFF121212)
+val MinimalLightOnSurfaceVariant = Color(0xFF6E6E73)
+val MinimalLightOutline = Color(0xFFAEAEB2)
+val MinimalLightOutlineVariant = Color(0xFFE6E6E3)
+
+val MinimalDarkPrimary = Color(0xFFF5F5F7)
+val MinimalDarkSecondary = Color(0xFFA1A1A6)
+val MinimalDarkTertiary = Color(0xFFD1D1D6)
+val MinimalDarkContainer = Color(0xFF262629)
+val MinimalDarkBackground = Color(0xFF0D0D0E)
+val MinimalDarkSurface = Color(0xFF161618)
+val MinimalDarkSurfaceVariant = Color(0xFF242427)
+val MinimalDarkOutline = Color(0xFF636366)
+val MinimalDarkOutlineVariant = Color(0xFF2C2C2E)
+
+// Refined Muted Accents on Minimalist Base
+val LavenderLightPrimary = Color(0xFF564787)
+val LavenderLightSecondary = Color(0xFF635E73)
+val LavenderLightTertiary = Color(0xFF78586F)
+val LavenderLightContainer = Color(0xFFECEAF4)
+val LavenderLightBackground = MinimalLightBackground
+val LavenderLightSurface = MinimalLightSurface
+val LavenderLightSurfaceVariant = MinimalLightSurfaceVariant
 
 val LavenderDarkPrimary = Color(0xFFD0BCFF)
 val LavenderDarkSecondary = Color(0xFFCCC2DC)
 val LavenderDarkTertiary = Color(0xFFF2B8D6)
-val LavenderDarkContainer = Color(0xFF53348A)
-val LavenderDarkBackground = Color(0xFF131019)
-val LavenderDarkSurface = Color(0xFF1D1826)
-val LavenderDarkSurfaceVariant = Color(0xFF494354)
+val LavenderDarkContainer = Color(0xFF3E2E63)
+val LavenderDarkBackground = MinimalDarkBackground
+val LavenderDarkSurface = MinimalDarkSurface
+val LavenderDarkSurfaceVariant = MinimalDarkSurfaceVariant
 
-val ForestLightPrimary = Color(0xFF276B52)
-val ForestLightSecondary = Color(0xFF52665B)
-val ForestLightTertiary = Color(0xFF3F6878)
-val ForestLightContainer = Color(0xFFB9F0D5)
+val ForestLightPrimary = Color(0xFF2C5E49)
+val ForestLightSecondary = Color(0xFF54635B)
+val ForestLightTertiary = Color(0xFF42626E)
+val ForestLightContainer = Color(0xFFE4EFEA)
 val ForestDarkPrimary = Color(0xFF9ED8BC)
 val ForestDarkSecondary = Color(0xFFB6CCBF)
-val ForestDarkContainer = Color(0xFF0B503B)
+val ForestDarkContainer = Color(0xFF1E4636)
 
-val OceanLightPrimary = Color(0xFF006B91)
-val OceanLightSecondary = Color(0xFF4B626D)
-val OceanLightContainer = Color(0xFFC6EFFF)
+val OceanLightPrimary = Color(0xFF265C7A)
+val OceanLightSecondary = Color(0xFF51616B)
+val OceanLightContainer = Color(0xFFE4EEF4)
 val OceanDarkPrimary = Color(0xFF77D1FA)
-val OceanDarkContainer = Color(0xFF004D69)
+val OceanDarkContainer = Color(0xFF17445C)
 
-val SunsetLightPrimary = Color(0xFFB94E59)
-val SunsetLightSecondary = Color(0xFF76565A)
-val SunsetLightContainer = Color(0xFFFFDADB)
+val SunsetLightPrimary = Color(0xFF9C4750)
+val SunsetLightSecondary = Color(0xFF6E575A)
+val SunsetLightContainer = Color(0xFFF5E8E9)
 val SunsetDarkPrimary = Color(0xFFFFB2B8)
-val SunsetDarkContainer = Color(0xFF8F303D)
+val SunsetDarkContainer = Color(0xFF6B2832)
 
-val GalleryLightBackground = Color(0xFFF7F9F7)
-val GalleryLightSurface = Color(0xFFFCFDFC)
-val GalleryLightSurfaceVariant = Color(0xFFE1E9E3)
-val GalleryDarkBackground = Color(0xFF101412)
-val GalleryDarkSurface = Color(0xFF171C19)
-val GalleryDarkSurfaceVariant = Color(0xFF3F4944)
+val GalleryLightBackground = MinimalLightBackground
+val GalleryLightSurface = MinimalLightSurface
+val GalleryLightSurfaceVariant = MinimalLightSurfaceVariant
+val GalleryDarkBackground = MinimalDarkBackground
+val GalleryDarkSurface = MinimalDarkSurface
+val GalleryDarkSurfaceVariant = MinimalDarkSurfaceVariant

@@ -342,33 +342,35 @@ internal fun adaptiveGalleryColumns(width: Dp, preferredColumns: Int): Int {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AccentPicker(selected: AccentStyle, onSelected: (AccentStyle) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AccentStyle.entries.forEach { style ->
             val color = when (style) {
-                AccentStyle.LAVENDER -> Color(0xFF6C4AB6)
-                AccentStyle.FOREST -> Color(0xFF41694E)
-                AccentStyle.OCEAN -> Color(0xFF3D668C)
-                AccentStyle.SUNSET -> Color(0xFFAD6651)
+                AccentStyle.MINIMAL -> Color(0xFF141414)
+                AccentStyle.LAVENDER -> Color(0xFF564787)
+                AccentStyle.FOREST -> Color(0xFF2C5E49)
+                AccentStyle.OCEAN -> Color(0xFF265C7A)
+                AccentStyle.SUNSET -> Color(0xFF9C4750)
                 AccentStyle.DYNAMIC -> MaterialTheme.colorScheme.primary
             }
             val label = when (style) {
-                AccentStyle.LAVENDER -> "薰衣草"
-                AccentStyle.FOREST -> "森林"
-                AccentStyle.OCEAN -> "海洋"
-                AccentStyle.SUNSET -> "落日"
-                AccentStyle.DYNAMIC -> "系统"
+                AccentStyle.MINIMAL -> "极简"
+                AccentStyle.LAVENDER -> "雾紫"
+                AccentStyle.FOREST -> "松绿"
+                AccentStyle.OCEAN -> "海蓝"
+                AccentStyle.SUNSET -> "绯红"
+                AccentStyle.DYNAMIC -> "动态"
             }
             val isSelected = selected == style
             Surface(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .selectable(isSelected, role = Role.RadioButton, onClick = { onSelected(style) }),
-                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    width = if (isSelected) 1.2.dp else 0.8.dp,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                 ),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(14.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -376,8 +378,7 @@ internal fun AccentPicker(selected: AccentStyle, onSelected: (AccentStyle) -> Un
                 ) {
                     Box(
                         Modifier
-                            .size(34.dp)
-                            .shadow(if (isSelected) 3.dp else 0.dp, CircleShape)
+                            .size(28.dp)
                             .clip(CircleShape)
                             .background(color),
                         contentAlignment = Alignment.Center
@@ -385,7 +386,7 @@ internal fun AccentPicker(selected: AccentStyle, onSelected: (AccentStyle) -> Un
                         if (isSelected) {
                             Box(
                                 Modifier
-                                    .size(10.dp)
+                                    .size(8.dp)
                                     .clip(CircleShape)
                                     .background(Color.White)
                             )
@@ -395,8 +396,8 @@ internal fun AccentPicker(selected: AccentStyle, onSelected: (AccentStyle) -> Un
                     Text(
                         label,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

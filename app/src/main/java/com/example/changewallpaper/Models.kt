@@ -44,15 +44,15 @@ enum class AppThemeMode(val storedValue: String) {
     SYSTEM("system"), LIGHT("light"), DARK("dark");
 
     companion object {
-        fun from(value: String?): AppThemeMode = entries.firstOrNull { it.storedValue == value } ?: SYSTEM
+        fun from(value: String?): AppThemeMode = entries.firstOrNull { it.storedValue == value } ?: LIGHT
     }
 }
 
 enum class AccentStyle(val storedValue: String) {
-    LAVENDER("lavender"), FOREST("forest"), OCEAN("ocean"), SUNSET("sunset"), DYNAMIC("dynamic");
+    MINIMAL("minimal"), LAVENDER("lavender"), FOREST("forest"), OCEAN("ocean"), SUNSET("sunset"), DYNAMIC("dynamic");
 
     companion object {
-        fun from(value: String?): AccentStyle = entries.firstOrNull { it.storedValue == value } ?: LAVENDER
+        fun from(value: String?): AccentStyle = entries.firstOrNull { it.storedValue == value } ?: MINIMAL
     }
 }
 
@@ -178,8 +178,8 @@ data class AppSettings(
     val activeEndHour: Int = 23,
     val desktopProtectionEnabled: Boolean = false,
     val notificationsEnabled: Boolean = false,
-    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val accentStyle: AccentStyle = AccentStyle.LAVENDER,
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    val accentStyle: AccentStyle = AccentStyle.MINIMAL,
     val pausedUntilMillis: Long = 0L,
     val lastError: String = ""
 ) {

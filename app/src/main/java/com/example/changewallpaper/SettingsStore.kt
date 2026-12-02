@@ -83,7 +83,7 @@ class SettingsStore private constructor(private val context: Context) {
     }
 
     private fun encode(settings: AppSettings): String = JSONObject().apply {
-        put("version", 12)
+        put("version", 13)
         put("source", settings.source.storedValue)
         put("wifiApiBaseUrl", settings.wifiApiBaseUrl)
         put("mobileApiBaseUrl", settings.mobileApiBaseUrl)
@@ -224,8 +224,16 @@ class SettingsStore private constructor(private val context: Context) {
                 activeEndHour = json.optInt("activeEndHour", 23).coerceIn(0, 23),
                 desktopProtectionEnabled = json.optBoolean("desktopProtectionEnabled", false),
                 notificationsEnabled = json.optBoolean("notificationsEnabled", false),
-                themeMode = AppThemeMode.from(json.optString("themeMode")),
-                accentStyle = AccentStyle.from(json.optString("accentStyle")),
+                themeMode = if (json.optInt("version", 0) < 13) {
+                    AppThemeMode.LIGHT
+                } else {
+                    AppThemeMode.from(json.optString("themeMode"))
+                },
+                accentStyle = if (json.optInt("version", 0) < 13) {
+                    AccentStyle.MINIMAL
+                } else {
+                    AccentStyle.from(json.optString("accentStyle"))
+                },
                 pausedUntilMillis = json.optLong("pausedUntilMillis", 0L).coerceAtLeast(0L),
                 lastError = json.optString("lastError")
             )

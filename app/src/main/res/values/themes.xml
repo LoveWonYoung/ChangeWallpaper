@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.ChangeWallpaper" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.ChangeWallpaper" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFF7F7F5</item>
+    </style>
     <style name="Theme.ChangeWallpaper.Transparent" parent="android:style/Theme.Translucent.NoTitleBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:colorAccent">#6C4AB6</item>
+        <item name="android:colorAccent">#141414</item>
     </style>
 </resources>
