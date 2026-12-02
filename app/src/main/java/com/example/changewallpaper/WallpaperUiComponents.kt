@@ -39,6 +39,11 @@ import coil.compose.SubcomposeAsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import com.example.changewallpaper.ui.theme.NeumorphicButton
+import com.example.changewallpaper.ui.theme.NeumorphicChip
+import com.example.changewallpaper.ui.theme.NeumorphicPrimaryButton
+import com.example.changewallpaper.ui.theme.neumorphicInset
+import com.example.changewallpaper.ui.theme.neumorphicRaised
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -207,30 +212,40 @@ internal fun WallpaperPreview(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text("应用到", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             WallpaperTarget.entries.forEach { item ->
-                FilterChip(target == item, { target = item }, enabled = !workStatus.isRunning,
-                    label = { Text(if (item == WallpaperTarget.BOTH) "两者" else targetLabel(item)) })
+                NeumorphicChip(
+                    selected = target == item,
+                    onClick = { target = item },
+                    enabled = !workStatus.isRunning
+                ) { Text(if (item == WallpaperTarget.BOTH) "两者" else targetLabel(item)) }
             }
         }
         if (target == WallpaperTarget.BOTH) {
+            Spacer(Modifier.height(10.dp))
             Text("调整裁剪焦点", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(WallpaperTarget.HOME, WallpaperTarget.LOCK).forEach { item ->
-                    FilterChip(
+                    NeumorphicChip(
                         selected = focusTarget == item,
                         onClick = { focusTarget = item },
-                        enabled = !workStatus.isRunning,
-                        label = { Text(targetLabel(item)) }
-                    )
+                        enabled = !workStatus.isRunning
+                    ) { Text(targetLabel(item)) }
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
         Text("显示方式", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CropMode.entries.forEach { item ->
-                FilterChip(crop == item, { crop = item }, enabled = !workStatus.isRunning,
-                    label = { Text(cropModeLabel(item)) })
+                NeumorphicChip(
+                    selected = crop == item,
+                    onClick = { crop = item },
+                    enabled = !workStatus.isRunning
+                ) { Text(cropModeLabel(item)) }
             }
         }
         Text(cropModeDescription(crop), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -263,20 +278,22 @@ internal fun WallpaperPreview(
             Text(workStatus.message, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Button({
-            applicationRequested = true
-            onApply(
-                target,
-                crop,
-                WallpaperCropFocus(CropFocus(homeFocusX, homeFocusY), CropFocus(lockFocusX, lockFocusY))
-            )
-        },
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            enabled = rendered.bitmap != null && !workStatus.isRunning) {
+        NeumorphicPrimaryButton(
+            onClick = {
+                applicationRequested = true
+                onApply(
+                    target,
+                    crop,
+                    WallpaperCropFocus(CropFocus(homeFocusX, homeFocusY), CropFocus(lockFocusX, lockFocusY))
+                )
+            },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            enabled = rendered.bitmap != null && !workStatus.isRunning
+        ) {
             Text(if (workStatus.isRunning) "正在更换…" else "设为${if (target == WallpaperTarget.BOTH) "主屏幕和锁屏" else targetLabel(target)}壁纸")
         }
         if (onDownload != null) {
-            OutlinedButton(
+            NeumorphicButton(
                 onClick = onDownload,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 enabled = !downloadInProgress
@@ -361,21 +378,19 @@ internal fun AccentPicker(selected: AccentStyle, onSelected: (AccentStyle) -> Un
                 AccentStyle.DYNAMIC -> "动态"
             }
             val isSelected = selected == style
-            Surface(
+            val tileMod = if (isSelected) {
+                Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
+            } else {
+                Modifier.neumorphicRaised(cornerRadius = 16.dp, elevation = 4.dp, blurRadius = 10.dp)
+            }
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .selectable(isSelected, role = Role.RadioButton, onClick = { onSelected(style) }),
-                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    width = if (isSelected) 1.2.dp else 0.8.dp,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                ),
-                shape = RoundedCornerShape(14.dp)
+                    .padding(2.dp)
+                    .then(tileMod)
+                    .selectable(isSelected, role = Role.RadioButton, onClick = { onSelected(style) })
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         Modifier
                             .size(28.dp)
@@ -386,7 +401,7 @@ internal fun AccentPicker(selected: AccentStyle, onSelected: (AccentStyle) -> Un
                         if (isSelected) {
                             Box(
                                 Modifier
-                                    .size(8.dp)
+                                    .size(9.dp)
                                     .clip(CircleShape)
                                     .background(Color.White)
                             )
@@ -396,8 +411,8 @@ internal fun AccentPicker(selected: AccentStyle, onSelected: (AccentStyle) -> Un
                     Text(
                         label,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

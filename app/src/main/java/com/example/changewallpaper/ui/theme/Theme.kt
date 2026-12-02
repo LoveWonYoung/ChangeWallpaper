@@ -11,6 +11,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -34,9 +35,15 @@ fun ChangeWallpaperTheme(
     val context = LocalContext.current
     val scheme = when {
         accentStyle == AccentStyle.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context).copy(
+            if (dark) dynamicDarkColorScheme(context).copy(
+                background = MinimalDarkBackground,
+                surface = MinimalDarkSurface,
+                surfaceVariant = MinimalDarkSurfaceVariant,
+                surfaceTint = Color.Transparent
+            ) else dynamicLightColorScheme(context).copy(
                 background = MinimalLightBackground,
                 surface = MinimalLightSurface,
+                surfaceVariant = MinimalLightSurfaceVariant,
                 surfaceTint = Color.Transparent
             )
         accentStyle == AccentStyle.MINIMAL && dark -> darkColorScheme(
@@ -250,12 +257,16 @@ fun ChangeWallpaperTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = Typography,
-        shapes = GalleryShapes,
-        content = content
-    )
+    val neumorphicColors = if (dark) DarkNeumorphicColors else LightNeumorphicColors
+
+    CompositionLocalProvider(LocalNeumorphicColors provides neumorphicColors) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = Typography,
+            shapes = GalleryShapes,
+            content = content
+        )
+    }
 }
 
 private val GalleryShapes = Shapes(

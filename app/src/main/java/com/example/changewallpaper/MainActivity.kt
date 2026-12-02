@@ -103,6 +103,12 @@ import androidx.core.net.toUri
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.changewallpaper.ui.theme.ChangeWallpaperTheme
+import com.example.changewallpaper.ui.theme.LocalNeumorphicColors
+import com.example.changewallpaper.ui.theme.NeumorphicButton
+import com.example.changewallpaper.ui.theme.NeumorphicChip
+import com.example.changewallpaper.ui.theme.NeumorphicPrimaryButton
+import com.example.changewallpaper.ui.theme.neumorphicInset
+import com.example.changewallpaper.ui.theme.neumorphicRaised
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -214,34 +220,44 @@ private fun WallpaperApp(uiState: WallpaperUiState, viewModel: WallpaperViewMode
                         Modifier
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.background)
-                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(26.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            shadowElevation = 1.dp,
-                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .neumorphicRaised(cornerRadius = 28.dp, elevation = 7.dp, blurRadius = 16.dp)
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            NavigationBar(
-                                modifier = Modifier.clip(RoundedCornerShape(26.dp)),
-                                containerColor = Color.Transparent,
-                                tonalElevation = 0.dp
-                            ) {
-                                AppPage.entries.forEach { destination ->
-                                    val isSelected = page == destination
-                                    NavigationBarItem(
-                                        selected = isSelected,
-                                        onClick = { page = destination },
-                                        icon = { Icon(painterResource(destination.icon), contentDescription = null) },
-                                        label = { Text(destination.label, fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                            AppPage.entries.forEach { destination ->
+                                val isSelected = page == destination
+                                val itemMod = if (isSelected) {
+                                    Modifier.neumorphicInset(cornerRadius = 20.dp, depth = 3.dp)
+                                } else {
+                                    Modifier.clip(RoundedCornerShape(20.dp))
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .then(itemMod)
+                                        .clickable(role = Role.Tab) { page = destination }
+                                        .padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        painterResource(destination.icon),
+                                        contentDescription = destination.label,
+                                        modifier = Modifier.size(21.dp),
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        destination.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -389,29 +405,35 @@ private fun HomePage(
                     }
                     Spacer(Modifier.height(12.dp))
                     if (paused) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(12.dp)
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("通知中选择了暂停一天", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                 TextButton(viewModel::resumeAutomation) { Text("立即恢复") }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
-                    Button({ viewModel.changeNow() }, Modifier.fillMaxWidth(), enabled = !busy) {
+                    NeumorphicPrimaryButton({ viewModel.changeNow() }, Modifier.fillMaxWidth(), enabled = !busy) {
                         Text(if (busy) "正在更换…" else "换一张")
                     }
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(12.dp))
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         if (settings.source == WallpaperSource.LOCAL) {
-                            OutlinedButton({ viewModel.changeNow(RunCommand.PREVIOUS) }, Modifier, enabled = !busy) { Text("上一张") }
+                            NeumorphicButton({ viewModel.changeNow(RunCommand.PREVIOUS) }, enabled = !busy) { Text("上一张") }
                         }
-                        OutlinedButton({ viewModel.changeNow(RunCommand.RANDOM) }, Modifier, enabled = !busy) { Text("随机一张") }
-                        TextButton(openAlbums, Modifier) { Text("去图库挑选") }
+                        NeumorphicButton({ viewModel.changeNow(RunCommand.RANDOM) }, enabled = !busy) { Text("随机一张") }
+                        NeumorphicButton(openAlbums) { Text("去图库挑选") }
                     }
                     if (busy) {
                         Spacer(Modifier.height(8.dp))
@@ -458,13 +480,16 @@ private fun HomePage(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
                             Text("网络相册范围", style = MaterialTheme.typography.labelLarge)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(settings.networkAlbumName == null, { viewModel.setNetworkAlbum(null) },
-                                    label = { Text("全部相册") })
+                            Spacer(Modifier.height(6.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NeumorphicChip(settings.networkAlbumName == null, { viewModel.setNetworkAlbum(null) }) {
+                                    Text("全部相册")
+                                }
                                 uiState.networkAlbums.albums.filter { it.count > 0 }.forEach { album ->
-                                    FilterChip(settings.networkAlbumName == album.name,
-                                        { viewModel.setNetworkAlbum(album.name) },
-                                        label = { Text(album.displayName) })
+                                    NeumorphicChip(
+                                        selected = settings.networkAlbumName == album.name,
+                                        onClick = { viewModel.setNetworkAlbum(album.name) }
+                                    ) { Text(album.displayName) }
                                 }
                             }
                             if (uiState.networkAlbums.isLoading) {
@@ -509,8 +534,8 @@ private fun HomePage(
                 item {
                     SectionCard("从喜欢的照片开始") {
                         Text("选择一个图片文件夹，就能用自己的照片自动更换壁纸。", style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(12.dp))
-                        Button(openAlbums, Modifier.fillMaxWidth()) { Text("添加本地相册") }
+                        Spacer(Modifier.height(14.dp))
+                        NeumorphicPrimaryButton(openAlbums, Modifier.fillMaxWidth()) { Text("添加本地相册") }
                     }
                 }
             }
@@ -532,7 +557,8 @@ private fun AlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperViewModel,
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${uiState.settings.albums.size} 个本地相册", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     TextButton(viewModel::refreshImages, enabled = !uiState.isScanning) { Text("重新扫描") }
-                    Button(addAlbum) { Text("添加文件夹") }
+                    Spacer(Modifier.width(6.dp))
+                    NeumorphicPrimaryButton(addAlbum) { Text("添加文件夹") }
                 }
                 if (uiState.isScanning) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
@@ -635,14 +661,37 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
             }
             if (album == null) {
                 items(albums.albums.chunked(columns)) { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         row.forEach { item ->
-                            Column(Modifier.weight(1f).clickable { viewModel.openNetworkAlbum(item) }) {
-                                GalleryImage(item.coverUrl, item.displayName,
-                                    Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(14.dp)))
-                                Text(item.displayName, Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelLarge)
-                                Text("${item.count} 张", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .neumorphicRaised(cornerRadius = 20.dp, elevation = 5.dp, blurRadius = 12.dp)
+                                    .clickable { viewModel.openNetworkAlbum(item) }
+                                    .padding(8.dp)
+                            ) {
+                                GalleryImage(
+                                    item.coverUrl,
+                                    item.displayName,
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(0.72f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                )
+                                Text(
+                                    item.displayName,
+                                    Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "${item.count} 张",
+                                    Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -651,19 +700,42 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
                 if (!loading && error.isBlank() && albums.albums.isEmpty()) item { EmptyState("图库还没有图片", "刷新试试，或切换到本地相册添加照片。") }
             } else {
                 items(gallery.wallpapers.chunked(columns)) { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { item ->
-                            GalleryImage(item.thumbnailUrl, item.fileName,
-                                Modifier.weight(1f).aspectRatio(0.62f).clip(RoundedCornerShape(14.dp)).clickable { selectedFileName = item.fileName })
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(0.62f)
+                                    .neumorphicRaised(cornerRadius = 16.dp, elevation = 4.dp, blurRadius = 10.dp)
+                                    .clickable { selectedFileName = item.fileName }
+                                    .padding(4.dp)
+                            ) {
+                                GalleryImage(
+                                    item.thumbnailUrl,
+                                    item.fileName,
+                                    Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                                )
+                            }
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
                 if (gallery.totalCount > 0) item {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(viewModel::previousNetworkGalleryPage, Modifier.weight(1f), enabled = !loading && gallery.hasPreviousPage) { Text("上一页") }
-                        Text("${gallery.pageIndex + 1} / ${gallery.pageCount}", style = MaterialTheme.typography.labelLarge)
-                        OutlinedButton(viewModel::nextNetworkGalleryPage, Modifier.weight(1f), enabled = !loading && gallery.hasNextPage) { Text("下一页") }
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NeumorphicButton(viewModel::previousNetworkGalleryPage, Modifier.weight(1f), enabled = !loading && gallery.hasPreviousPage) { Text("上一页") }
+                        Box(
+                            Modifier
+                                .neumorphicInset(cornerRadius = 14.dp, depth = 3.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("${gallery.pageIndex + 1} / ${gallery.pageCount}", style = MaterialTheme.typography.labelLarge)
+                        }
+                        NeumorphicButton(viewModel::nextNetworkGalleryPage, Modifier.weight(1f), enabled = !loading && gallery.hasNextPage) { Text("下一页") }
                     }
                 }
                 if (!loading && error.isBlank() && gallery.wallpapers.isEmpty()) item { EmptyState("相册还是空的", "返回挑选其他相册。") }
@@ -705,11 +777,15 @@ private fun AlbumCard(
             TextButton({ manage = !manage }) { Text(if (manage) "完成" else "管理") }
         }
         if (manage) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(settings.albumFor(WallpaperTarget.HOME)?.id == album.id,
-                    { viewModel.setHomeAlbum(album.id) }, label = { Text("主屏幕使用") })
-                FilterChip(settings.albumFor(WallpaperTarget.LOCK)?.id == album.id,
-                    { viewModel.setLockAlbum(album.id) }, label = { Text("锁屏使用") })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NeumorphicChip(
+                    selected = settings.albumFor(WallpaperTarget.HOME)?.id == album.id,
+                    onClick = { viewModel.setHomeAlbum(album.id) }
+                ) { Text("主屏幕使用") }
+                NeumorphicChip(
+                    selected = settings.albumFor(WallpaperTarget.LOCK)?.id == album.id,
+                    onClick = { viewModel.setLockAlbum(album.id) }
+                ) { Text("锁屏使用") }
             }
             Text("主屏幕：${settings.albumFor(WallpaperTarget.HOME)?.name.orEmpty()} · 锁屏：${settings.albumFor(WallpaperTarget.LOCK)?.name.orEmpty()}", style = MaterialTheme.typography.bodySmall)
             SettingSwitch("扫描子文件夹", album.includeSubfolders) { viewModel.setIncludeSubfolders(album, it) }
@@ -749,30 +825,34 @@ private fun HistoryPage(settings: AppSettings, viewModel: WallpaperViewModel) {
         item {
             PageTitle("更换历史", "最多保留最近 50 条成功和失败记录")
             if (settings.history.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(viewModel::clearHistory, Modifier.fillMaxWidth()) { Text("清空历史") }
+                Spacer(Modifier.height(14.dp))
+                NeumorphicButton(viewModel::clearHistory, Modifier.fillMaxWidth()) { Text("清空历史") }
             }
         }
         items(settings.history) { entry ->
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(
-                    0.8.dp,
-                    if (entry.success) MaterialTheme.colorScheme.outlineVariant
-                    else MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
-                ),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (entry.success) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.errorContainer
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            val neu = LocalNeumorphicColors.current
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .neumorphicRaised(
+                        cornerRadius = 20.dp,
+                        elevation = 5.dp,
+                        blurRadius = 12.dp,
+                        surfaceColor = if (entry.success) neu.surface else MaterialTheme.colorScheme.errorContainer
+                    )
             ) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (entry.imageUri.isNotBlank()) {
-                        GalleryImage(entry.imageUri, entry.imageName, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
-                    } else {
-                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                            Text("—")
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .neumorphicInset(cornerRadius = 14.dp, depth = 3.dp)
+                            .padding(3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (entry.imageUri.isNotBlank()) {
+                            GalleryImage(entry.imageUri, entry.imageName, Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp)))
+                        } else {
+                            Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -785,11 +865,17 @@ private fun HistoryPage(settings: AppSettings, viewModel: WallpaperViewModel) {
                         )
                         if (entry.message.isNotBlank()) Text(entry.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(
-                        if (entry.success) "成功" else "跳过",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (entry.success) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-                    )
+                    Box(
+                        Modifier
+                            .neumorphicInset(cornerRadius = 10.dp, depth = 2.dp)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            if (entry.success) "成功" else "跳过",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (entry.success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }
@@ -846,8 +932,8 @@ private fun SettingsPage(
                         if (enabled) onNotificationPermission() else viewModel.setNotifications(false)
                     }
                     Text("部分品牌手机会限制后台任务，可在系统中允许本应用后台运行。", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onBatterySettings, Modifier.fillMaxWidth()) { Text("打开电池优化设置") }
+                    Spacer(Modifier.height(12.dp))
+                    NeumorphicButton(onBatterySettings, Modifier.fillMaxWidth()) { Text("打开电池优化设置") }
                 }
             }
             item {
@@ -864,11 +950,11 @@ private fun SettingsPage(
             item {
                 SectionCard("一键快捷方式") {
                     Text("可通过应用图标、桌面小组件或系统快速设置立即控制壁纸。")
+                    Spacer(Modifier.height(14.dp))
+                    NeumorphicPrimaryButton(onPinWidget, Modifier.fillMaxWidth()) { Text("添加桌面控制小组件") }
                     Spacer(Modifier.height(12.dp))
-                    Button(onPinWidget, Modifier.fillMaxWidth()) { Text("添加桌面控制小组件") }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onAddTile, Modifier.fillMaxWidth()) { Text("添加快速设置磁贴") }
-                    Spacer(Modifier.height(8.dp))
+                    NeumorphicButton(onAddTile, Modifier.fillMaxWidth()) { Text("添加快速设置磁贴") }
+                    Spacer(Modifier.height(10.dp))
                     TextButton(onPinShortcut, Modifier.fillMaxWidth()) { Text("添加一键更换图标") }
                     Text(
                         "开启更换通知后，还可以直接使用上一张、下一张和暂停一天。",
@@ -892,10 +978,10 @@ private fun SettingsPage(
             item {
                 SectionCard("备份与恢复") {
                     Text("导出轮播、主题、排除列表和相册配置。导入后可能需要重新授权文件夹。")
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onExport, Modifier.weight(1f)) { Text("导出设置") }
-                        OutlinedButton(onImport, Modifier.weight(1f)) { Text("导入设置") }
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        NeumorphicButton(onExport, Modifier.weight(1f)) { Text("导出设置") }
+                        NeumorphicButton(onImport, Modifier.weight(1f)) { Text("导入设置") }
                     }
                 }
             }
@@ -931,8 +1017,8 @@ private fun AppUpdateCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(12.dp))
-        Button(
+        Spacer(Modifier.height(14.dp))
+        NeumorphicPrimaryButton(
             onClick = if (available != null) onShowUpdate else onCheckForUpdates,
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.isChecking && !state.isDownloading
@@ -1126,8 +1212,8 @@ private fun ApiBaseUrlCard(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             singleLine = true
         )
-        Spacer(Modifier.height(8.dp))
-        Button(
+        Spacer(Modifier.height(10.dp))
+        NeumorphicPrimaryButton(
             onClick = { onSave(wifiValue, mobileValue, ssidValue) },
             modifier = Modifier.fillMaxWidth(),
             enabled = wifiValid && mobileValid &&
@@ -1183,10 +1269,11 @@ private fun ActiveHoursCard(settings: AppSettings, viewModel: WallpaperViewModel
             viewModel.setActiveHours(it, settings.activeStartHour, settings.activeEndHour)
         }
         if (settings.activeHoursEnabled) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf(true, false).forEach { isStart ->
                     val hour = if (isStart) settings.activeStartHour else settings.activeEndHour
-                    OutlinedButton({ editingStart = isStart }, Modifier.weight(1f)) {
+                    NeumorphicButton({ editingStart = isStart }, Modifier.weight(1f)) {
                         Text("${if (isStart) "开始" else "结束"}  %02d:00".format(hour))
                     }
                 }
@@ -1203,8 +1290,16 @@ private fun ActiveHoursCard(settings: AppSettings, viewModel: WallpaperViewModel
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChoiceRow(values: List<T>, selected: T?, label: (T) -> String, onSelected: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        values.forEach { value -> FilterChip(selected == value, { onSelected(value) }, label = { Text(label(value)) }) }
+    FlowRow(
+        modifier = Modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        values.forEach { value ->
+            NeumorphicChip(selected = selected == value, onClick = { onSelected(value) }) {
+                Text(label(value))
+            }
+        }
     }
 }
 
@@ -1219,12 +1314,10 @@ private fun SettingSwitch(label: String, checked: Boolean, onChecked: (Boolean) 
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .neumorphicRaised(cornerRadius = 24.dp, elevation = 6.dp, blurRadius = 14.dp)
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(
@@ -1233,8 +1326,8 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 3.dp, height = 14.dp)
-                        .clip(RoundedCornerShape(1.5.dp))
+                        .size(width = 4.dp, height = 16.dp)
+                        .clip(RoundedCornerShape(2.dp))
                         .background(MaterialTheme.colorScheme.primary)
                 )
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -1250,27 +1343,27 @@ private fun AppHeader(settings: AppSettings) {
     val latest = settings.history.firstOrNull { it.success && it.imageUri.isNotBlank() }
     val hasImage = latest != null
     val contentColor = if (hasImage) Color.White else MaterialTheme.colorScheme.onSurface
-    val secondaryContentColor = if (hasImage) Color.White.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant
-    Card(
+    val secondaryContentColor = if (hasImage) Color.White.copy(alpha = 0.84f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val neu = LocalNeumorphicColors.current
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
+            .height(228.dp)
+            .neumorphicRaised(cornerRadius = 26.dp, elevation = 8.dp, blurRadius = 18.dp)
+            .padding(6.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clip(RoundedCornerShape(20.dp))
                 .background(
                     if (hasImage) {
-                        Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surface))
+                        Brush.verticalGradient(listOf(neu.recessedSurface, neu.surface))
                     } else {
                         Brush.linearGradient(
                             listOf(
-                                MaterialTheme.colorScheme.surface,
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                neu.surface,
+                                neu.recessedSurface
                             )
                         )
                     }
@@ -1297,14 +1390,15 @@ private fun AppHeader(settings: AppSettings) {
                         )
                 )
             }
-            Column(Modifier.fillMaxSize().padding(22.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(99.dp),
-                    color = if (hasImage) Color.Black.copy(alpha = 0.32f) else MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(
-                        0.8.dp,
-                        if (hasImage) Color.White.copy(alpha = 0.2f) else MaterialTheme.colorScheme.outlineVariant
-                    )
+            Column(Modifier.fillMaxSize().padding(20.dp)) {
+                Box(
+                    modifier = if (hasImage) {
+                        Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(Color.Black.copy(alpha = 0.34f))
+                    } else {
+                        Modifier.neumorphicInset(cornerRadius = 99.dp, depth = 2.dp)
+                    }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1334,14 +1428,14 @@ private fun AppHeader(settings: AppSettings) {
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    if (latest == null) "GALLERY EDITION" else "CURRENT WALLPAPER",
+                    if (latest == null) "SOFT NEUMORPHIC" else "CURRENT WALLPAPER",
                     color = secondaryContentColor,
                     style = MaterialTheme.typography.labelMedium,
                     letterSpacing = 1.2.sp
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    if (latest == null) "留白与光影之间" else "上次使用的壁纸",
+                    if (latest == null) "柔光与触感之间" else "上次使用的壁纸",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor,
@@ -1372,17 +1466,15 @@ private fun PageTitle(title: String, subtitle: String) {
 @Composable
 private fun EmptyState(title: String, subtitle: String) {
     Column(Modifier.fillMaxWidth().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            modifier = Modifier.size(52.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .neumorphicInset(cornerRadius = 30.dp, depth = 4.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text("◇", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp)
-            }
+            Text("◇", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Text(subtitle, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)

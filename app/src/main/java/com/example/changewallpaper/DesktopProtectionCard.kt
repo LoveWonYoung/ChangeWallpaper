@@ -2,7 +2,6 @@ package com.example.changewallpaper
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.example.changewallpaper.ui.theme.LocalNeumorphicColors
+import com.example.changewallpaper.ui.theme.NeumorphicButton
+import com.example.changewallpaper.ui.theme.neumorphicRaised
 
 @Composable
 internal fun DesktopProtectionCard(
@@ -51,20 +50,24 @@ internal fun DesktopProtectionCard(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = if (!enabled || granted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer,
-        shadowElevation = 0.dp,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
+    val neu = LocalNeumorphicColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .neumorphicRaised(
+                cornerRadius = 24.dp,
+                elevation = 6.dp,
+                blurRadius = 14.dp,
+                surfaceColor = if (!enabled || granted) neu.surface else MaterialTheme.colorScheme.secondaryContainer
+            )
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .padding(end = 10.dp)
-                        .size(width = 3.dp, height = 14.dp)
-                        .clip(RoundedCornerShape(1.5.dp))
+                        .size(width = 4.dp, height = 16.dp)
+                        .clip(RoundedCornerShape(2.dp))
                         .background(MaterialTheme.colorScheme.primary)
                 )
                 Text(
@@ -94,15 +97,17 @@ internal fun DesktopProtectionCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedButton({
-                    settingsError = ""
-                    val opened = runCatching {
-                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-                            data = "package:${context.packageName}".toUri()
-                        })
-                    }.isSuccess || runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.isSuccess
-                    if (!opened) settingsError = "请在系统设置中搜索“使用情况访问权限”，并允许自动壁纸。"
-                }) { Text(if (granted) "管理使用情况权限" else "去授权") }
+                NeumorphicButton(
+                    onClick = {
+                        settingsError = ""
+                        val opened = runCatching {
+                            context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                                data = "package:${context.packageName}".toUri()
+                            })
+                        }.isSuccess || runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.isSuccess
+                        if (!opened) settingsError = "请在系统设置中搜索“使用情况访问权限”，并允许自动壁纸。"
+                    }
+                ) { Text(if (granted) "管理使用情况权限" else "去授权") }
             }
             if (enabled && settingsError.isNotBlank()) Text(settingsError, style = MaterialTheme.typography.bodySmall)
         }
