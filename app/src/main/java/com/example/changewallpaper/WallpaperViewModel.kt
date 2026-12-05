@@ -33,7 +33,8 @@ data class WallpaperUiState(
     val downloadMessages: Map<String, String> = emptyMap(),
     val isScanning: Boolean = false,
     val workStatus: WorkStatus = WorkStatus(),
-    val userMessage: String = ""
+    val userMessage: String = "",
+    val gacha: GachaUiState = GachaUiState()
 )
 
 class WallpaperViewModel(application: Application) : AndroidViewModel(application) {
@@ -52,6 +53,8 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     private val _scanning = MutableStateFlow(false)
     private val _workStatus = MutableStateFlow(WorkStatus())
     private val _message = MutableStateFlow("")
+    private val _gacha = MutableStateFlow(GachaUiState())
+    private val gachaPageCache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
     private val _uiState = MutableStateFlow(WallpaperUiState())
     private var settingsLoaded = false
     val uiState: StateFlow<WallpaperUiState> = _uiState.asStateFlow()
@@ -547,6 +550,144 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
         _selectedNetworkAlbum.value = null
         _networkGallery.value = NetworkGalleryState(pageSize = _settings.value.galleryPageSize)
         _networkAlbums.value = NetworkAlbumsState()
+        gachaPageCache.clear()
+        publish()
+    }
+
+    fun setGachaSource(source: WallpaperSource) {
+        if (_gacha.value.source == source) return
+        _gacha.value = _gacha.value.copy(
+            source = source,
+            error = ""
+        )
+        publish()
+        if (source == WallpaperSource.NETWORK && _networkAlbums.value.albums.isEmpty()) {
+            refreshNetworkAlbums()
+        }
+    }
+
+    fun setGachaNetworkFolder(folder: String?) {
+        if (_gacha.value.selectedNetworkFolder == folder) return
+        _gacha.value = _gacha.value.copy(
+            selectedNetworkFolder = folder,
+            error = ""
+        )
+        publish()
+    }
+
+    fun setGachaLocalAlbum(albumId: String?) {
+        if (_gacha.value.selectedLocalAlbumId == albumId) return
+        _gacha.value = _gacha.value.copy(
+            selectedLocalAlbumId = albumId,
+            error = ""
+        )
+        publish()
+    }
+
+    fun drawGacha(count: Int) {
+        val safeCount = count.coerceIn(1, 10)
+        val current = _gacha.value
+        if (current.isDrawing) return
+        val nextSerial = current.drawSerial + 1
+
+        if (current.source == WallpaperSource.LOCAL) {
+            val allImages = if (current.selectedLocalAlbumId == null) {
+                _images.value.values.flatten()
+            } else {
+                _images.value[current.selectedLocalAlbumId].orEmpty()
+            }
+            val excluded = _settings.value.excludedUris
+            val pool = allImages.filterNot { it.uri in excluded }.ifEmpty { allImages }
+            if (pool.isEmpty()) {
+                _gacha.value = current.copy(error = "当前本地卡池暂无可用图片，请先在图库添加相册")
+                publish()
+                return
+            }
+            val cards = GachaEngine.drawFromLocal(pool, safeCount)
+            _gacha.value = current.copy(
+                isDrawing = false,
+                cards = cards,
+                drawSerial = nextSerial,
+                error = ""
+            )
+            publish()
+            return
+        }
+
+        val apiBaseUrl = currentApiBaseUrl()
+        val folder = current.selectedNetworkFolder
+        val knownTotal = if (folder == null) {
+            _networkAlbums.value.totalCount.takeIf { it > 0 }
+        } else {
+            _networkAlbums.value.albums.firstOrNull { it.name == folder }?.count?.takeIf { it > 0 }
+        }
+
+        _gacha.value = current.copy(isDrawing = true, error = "")
+        publish()
+        viewModelScope.launch {
+            runCatching {
+                GachaEngine.drawFromNetwork(
+                    apiBaseUrl = apiBaseUrl,
+                    folder = folder,
+                    knownTotal = knownTotal,
+                    count = safeCount,
+                    pageCache = gachaPageCache
+                )
+            }.onSuccess { cards ->
+                if (_gacha.value.source != WallpaperSource.NETWORK ||
+                    _gacha.value.selectedNetworkFolder != folder ||
+                    apiBaseUrl != currentApiBaseUrl()
+                ) {
+                    _gacha.value = _gacha.value.copy(isDrawing = false)
+                    publish()
+                    return@onSuccess
+                }
+                if (cards.isEmpty()) {
+                    _gacha.value = _gacha.value.copy(
+                        isDrawing = false,
+                        error = "当前网络卡池暂无壁纸"
+                    )
+                } else {
+                    _gacha.value = _gacha.value.copy(
+                        isDrawing = false,
+                        cards = cards,
+                        drawSerial = nextSerial,
+                        error = ""
+                    )
+                }
+                publish()
+            }.onFailure { exception ->
+                _gacha.value = _gacha.value.copy(
+                    isDrawing = false,
+                    error = exception.message ?: "抽卡失败，请检查网络连接"
+                )
+                publish()
+            }
+        }
+    }
+
+    fun revealGachaCard(cardId: String) {
+        val current = _gacha.value
+        val updated = current.cards.map { card ->
+            if (card.id == cardId && !card.isRevealed) card.copy(isRevealed = true) else card
+        }
+        if (updated != current.cards) {
+            _gacha.value = current.copy(cards = updated)
+            publish()
+        }
+    }
+
+    fun revealAllGachaCards() {
+        val current = _gacha.value
+        if (!current.hasUnrevealed) return
+        _gacha.value = current.copy(cards = current.cards.map { it.copy(isRevealed = true) })
+        publish()
+    }
+
+    fun resetGachaStage() {
+        val current = _gacha.value
+        if (current.cards.isEmpty() && current.error.isBlank()) return
+        _gacha.value = current.copy(cards = emptyList(), error = "")
         publish()
     }
 
@@ -568,7 +709,8 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
             downloadMessages = _downloadMessages.value,
             isScanning = _scanning.value,
             workStatus = _workStatus.value,
-            userMessage = _message.value
+            userMessage = _message.value,
+            gacha = _gacha.value
         )
     }
 

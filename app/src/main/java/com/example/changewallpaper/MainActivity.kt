@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
 private enum class AppPage(val label: String, val icon: Int) {
     HOME("主页", R.drawable.ic_home),
     GALLERY("图库", R.drawable.ic_gallery),
+    GACHA("抽卡", R.drawable.ic_gacha),
     HISTORY("历史", R.drawable.ic_history),
     SETTINGS("设置", R.drawable.ic_settings)
 }
@@ -304,6 +305,7 @@ private fun WallpaperApp(uiState: WallpaperUiState, viewModel: WallpaperViewMode
                                     }
                                 }
                             }
+                            AppPage.GACHA -> GachaPage(uiState, viewModel)
                             AppPage.HISTORY -> HistoryPage(uiState.settings, viewModel)
                             AppPage.SETTINGS -> SettingsPage(
                                 settings = uiState.settings,
