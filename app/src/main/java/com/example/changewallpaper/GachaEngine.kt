@@ -109,44 +109,55 @@ internal object GachaEngine {
         pageCache: MutableMap<String, List<String>>,
         random: Random = Random.Default
     ): List<GachaCard> = coroutineScope {
-        val total = knownTotal?.takeIf { it > 0 } ?: run {
-            val probe = NetworkWallpaperClient.fetchGalleryPage(
-                offset = 0,
-                limit = PAGE_SIZE,
+        val batchPicked = runCatching {
+            NetworkWallpaperClient.fetchRandomBatch(
+                count = count,
                 folder = folder,
                 apiBaseUrl = apiBaseUrl
             )
-            pageCache[cacheKey(apiBaseUrl, folder, 0)] = probe.fileNames
-            probe.total
-        }
-        if (total <= 0) return@coroutineScope emptyList()
-
-        val indices = pickUniqueIndices(total, count, random)
-        val neededPages = indices.map { it / PAGE_SIZE }.distinct()
-            .filter { pageIndex -> cacheKey(apiBaseUrl, folder, pageIndex) !in pageCache }
-
-        if (neededPages.isNotEmpty()) {
-            val fetched = neededPages.map { pageIndex ->
-                async {
-                    val page = NetworkWallpaperClient.fetchGalleryPage(
-                        offset = pageIndex * PAGE_SIZE,
-                        limit = PAGE_SIZE,
-                        folder = folder,
-                        apiBaseUrl = apiBaseUrl
-                    )
-                    pageIndex to page.fileNames
-                }
-            }.awaitAll()
-            fetched.forEach { (pageIndex, fileNames) ->
-                pageCache[cacheKey(apiBaseUrl, folder, pageIndex)] = fileNames
+        }.getOrNull()
+        val pickedNames = if (batchPicked != null) {
+            batchPicked.distinct()
+        } else {
+            val total = knownTotal?.takeIf { it > 0 } ?: run {
+                val probe = NetworkWallpaperClient.fetchGalleryPage(
+                    offset = 0,
+                    limit = PAGE_SIZE,
+                    folder = folder,
+                    apiBaseUrl = apiBaseUrl
+                )
+                pageCache[cacheKey(apiBaseUrl, folder, 0)] = probe.fileNames
+                probe.total
             }
-        }
+            if (total <= 0) return@coroutineScope emptyList()
 
-        val pickedNames = indices.mapNotNull { index ->
-            val pageIndex = index / PAGE_SIZE
-            val itemOffset = index % PAGE_SIZE
-            pageCache[cacheKey(apiBaseUrl, folder, pageIndex)]?.getOrNull(itemOffset)
-        }.distinct()
+            val indices = pickUniqueIndices(total, count, random)
+            val neededPages = indices.map { it / PAGE_SIZE }.distinct()
+                .filter { pageIndex -> cacheKey(apiBaseUrl, folder, pageIndex) !in pageCache }
+
+            if (neededPages.isNotEmpty()) {
+                val fetched = neededPages.map { pageIndex ->
+                    async {
+                        val page = NetworkWallpaperClient.fetchGalleryPage(
+                            offset = pageIndex * PAGE_SIZE,
+                            limit = PAGE_SIZE,
+                            folder = folder,
+                            apiBaseUrl = apiBaseUrl
+                        )
+                        pageIndex to page.fileNames
+                    }
+                }.awaitAll()
+                fetched.forEach { (pageIndex, fileNames) ->
+                    pageCache[cacheKey(apiBaseUrl, folder, pageIndex)] = fileNames
+                }
+            }
+
+            indices.mapNotNull { index ->
+                val pageIndex = index / PAGE_SIZE
+                val itemOffset = index % PAGE_SIZE
+                pageCache[cacheKey(apiBaseUrl, folder, pageIndex)]?.getOrNull(itemOffset)
+            }.distinct()
+        }
 
         if (pickedNames.isEmpty()) return@coroutineScope emptyList()
         val rarities = rollRarities(pickedNames.size, random)

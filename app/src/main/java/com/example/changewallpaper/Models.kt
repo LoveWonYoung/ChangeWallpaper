@@ -92,25 +92,38 @@ data class WallpaperCropFocus(
 data class NetworkWallpaper(
     val fileName: String,
     val thumbnailUrl: String,
-    val imageUrl: String
+    val imageUrl: String,
+    val postedAt: String? = null
 )
 
 data class NetworkAlbum(
     val name: String,
     val coverFileName: String,
     val count: Int,
-    val coverUrl: String
+    val coverUrl: String,
+    val hasAlbums: Boolean = false
 ) {
     val displayName: String
-        get() = name.ifBlank { "未分类" }
+        get() = name.substringAfterLast('/').ifBlank { "未分类" }
 }
 
 data class NetworkAlbumsState(
     val isLoading: Boolean = false,
     val albums: List<NetworkAlbum> = emptyList(),
     val totalCount: Int = 0,
+    val currentFolder: String? = null,
     val error: String = ""
 )
+
+data class ServerConnectionStatus(
+    val isTesting: Boolean = false,
+    val success: Boolean? = null,
+    val latencyMs: Long = 0L,
+    val wallpaperCount: Int? = null,
+    val message: String = ""
+)
+
+enum class NetworkGalleryMode { ALBUM, RECENT, FAVORITES }
 
 data class NetworkGalleryPage(
     val total: Int,
@@ -148,7 +161,8 @@ data class HistoryEntry(
     val imageUri: String,
     val target: WallpaperTarget,
     val success: Boolean,
-    val message: String = ""
+    val message: String = "",
+    val networkFileName: String? = null
 )
 
 data class AppSettings(
@@ -158,6 +172,10 @@ data class AppSettings(
     val wifiSsid: String? = null,
     val networkMode: NetworkMode = NetworkMode.CURRENT,
     val networkAlbumName: String? = null,
+    val lockNetworkAlbumName: String? = null,
+    val networkFavoritesOnly: Boolean = false,
+    val favoriteNetworkNames: Set<String> = emptySet(),
+    val excludedNetworkNames: Set<String> = emptySet(),
     val galleryColumns: Int = 3,
     val galleryRows: Int = 6,
     val albums: List<WallpaperAlbum> = emptyList(),
@@ -193,6 +211,11 @@ data class AppSettings(
             WallpaperTarget.BOTH -> homeAlbumId ?: albums.firstOrNull()?.id
         }
         return albums.firstOrNull { it.id == id }
+    }
+
+    fun networkAlbumFor(target: WallpaperTarget): String? = when (target) {
+        WallpaperTarget.HOME, WallpaperTarget.BOTH -> networkAlbumName
+        WallpaperTarget.LOCK -> lockNetworkAlbumName ?: networkAlbumName
     }
 
     fun cropFocusFor(imageKey: String): WallpaperCropFocus =

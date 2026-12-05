@@ -93,6 +93,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -311,6 +312,9 @@ private fun WallpaperApp(uiState: WallpaperUiState, viewModel: WallpaperViewMode
                                 settings = uiState.settings,
                                 networkConnection = uiState.networkConnection,
                                 currentWifiSsid = uiState.currentWifiSsid,
+                                connectionStatus = uiState.connectionStatus,
+                                isAdminLoggedIn = uiState.isAdminLoggedIn,
+                                isAdminBusy = uiState.isAdminBusy,
                                 viewModel = viewModel,
                                 updateState = updateState,
                                 onCheckForUpdates = updateViewModel::checkManually,
@@ -477,43 +481,73 @@ private fun HomePage(
                         Spacer(Modifier.height(12.dp))
                         Text("轮播方式", style = MaterialTheme.typography.labelLarge)
                         if (settings.source == WallpaperSource.NETWORK) {
+                            val topAlbums = uiState.rootNetworkAlbums.ifEmpty { uiState.networkAlbums.albums }
                             ChoiceRow(NetworkMode.entries, settings.networkMode, ::networkModeLabel, viewModel::setNetworkMode)
                             Text(networkModeDescription(settings.networkMode), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(12.dp))
-                            Text("网络相册范围", style = MaterialTheme.typography.labelLarge)
-                            Spacer(Modifier.height(6.dp))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                NeumorphicChip(settings.networkAlbumName == null, { viewModel.setNetworkAlbum(null) }) {
-                                    Text("全部相册")
-                                }
-                                uiState.networkAlbums.albums.filter { it.count > 0 }.forEach { album ->
-                                    NeumorphicChip(
-                                        selected = settings.networkAlbumName == album.name,
-                                        onClick = { viewModel.setNetworkAlbum(album.name) }
-                                    ) { Text(album.displayName) }
-                                }
+                            if (settings.favoriteNetworkNames.isNotEmpty()) {
+                                Spacer(Modifier.height(10.dp))
+                                SettingSwitch(
+                                    "仅轮换我的收藏（${settings.favoriteNetworkNames.size} 张）",
+                                    settings.networkFavoritesOnly,
+                                    viewModel::setNetworkFavoritesOnly
+                                )
                             }
-                            if (uiState.networkAlbums.isLoading) {
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
-                            } else if (uiState.networkAlbums.error.isNotBlank()) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(uiState.networkAlbums.error, Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error)
-                                    TextButton(viewModel::refreshNetworkAlbums) { Text("重试") }
+                            if (!settings.networkFavoritesOnly) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    if (settings.target == WallpaperTarget.BOTH) "主屏网络相册" else "网络相册范围",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NeumorphicChip(settings.networkAlbumName == null, { viewModel.setNetworkAlbum(null) }) {
+                                        Text("全部相册")
+                                    }
+                                    topAlbums.filter { it.count > 0 }.forEach { album ->
+                                        NeumorphicChip(
+                                            selected = settings.networkAlbumName == album.name,
+                                            onClick = { viewModel.setNetworkAlbum(album.name) }
+                                        ) { Text(album.displayName) }
+                                    }
                                 }
-                            }
-                            if (settings.networkAlbumName != null) {
-                                Text("仅从“${settings.networkAlbumName}”随机更换；选择同步或独立轮换会恢复全部相册。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (!uiState.networkAlbums.isLoading && uiState.networkAlbums.error.isBlank() &&
-                                    uiState.networkAlbums.albums.isNotEmpty() &&
-                                    uiState.networkAlbums.albums.none { it.name == settings.networkAlbumName }) {
-                                    Text("当前服务端没有这个相册，请重新选择。",
+                                if (settings.target == WallpaperTarget.BOTH) {
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("锁屏网络相册", style = MaterialTheme.typography.labelLarge)
+                                    Spacer(Modifier.height(6.dp))
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        NeumorphicChip(settings.lockNetworkAlbumName == null, { viewModel.setLockNetworkAlbum(null) }) {
+                                            Text("跟随主屏")
+                                        }
+                                        topAlbums.filter { it.count > 0 }.forEach { album ->
+                                            NeumorphicChip(
+                                                selected = settings.lockNetworkAlbumName == album.name,
+                                                onClick = { viewModel.setLockNetworkAlbum(album.name) }
+                                            ) { Text(album.displayName) }
+                                        }
+                                    }
+                                }
+                                if (uiState.networkAlbums.isLoading) {
+                                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                                } else if (uiState.networkAlbums.error.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(uiState.networkAlbums.error, Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error)
+                                        TextButton(viewModel::refreshNetworkAlbums) { Text("重试") }
+                                    }
+                                }
+                                if (settings.networkAlbumName != null) {
+                                    Text("已指定相册“${settings.networkAlbumName}”，同步 / 独立轮换 / 随机模式均支持按相册筛选。",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (!uiState.networkAlbums.isLoading && uiState.networkAlbums.error.isBlank() &&
+                                        topAlbums.isNotEmpty() &&
+                                        topAlbums.none { it.name == settings.networkAlbumName }) {
+                                        Text("当前服务端没有这个相册，请重新选择。",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error)
+                                    }
                                 }
                             }
                         } else {
@@ -593,6 +627,7 @@ private fun AlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperViewModel,
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperViewModel) {
     var selectedFileName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -607,6 +642,16 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
         if (granted && fileName != null) viewModel.downloadNetworkWallpaper(fileName)
         else if (!granted && fileName != null) viewModel.onStoragePermissionDenied(fileName)
     }
+    val uploadPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val targetFolder = uiState.selectedNetworkAlbum?.name
+                ?: uiState.networkAlbums.currentFolder
+                ?: ""
+            viewModel.adminUploadImage(uri, targetFolder)
+        }
+    }
     val downloadWallpaper: (String) -> Unit = { fileName ->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
@@ -619,11 +664,13 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
     }
     val listState = rememberLazyListState()
     val album = uiState.selectedNetworkAlbum
+    val mode = uiState.networkGalleryMode
     val gallery = uiState.networkGallery
     val albums = uiState.networkAlbums
-    BackHandler(enabled = album != null) { viewModel.closeNetworkAlbum() }
-    LaunchedEffect(Unit) { if (albums.albums.isEmpty()) viewModel.refreshNetworkAlbums() }
-    val positionKey = "${album?.name}:${gallery.offset}"
+    val canGoBack = mode != null || albums.currentFolder != null
+    BackHandler(enabled = canGoBack) { viewModel.closeNetworkAlbum() }
+    LaunchedEffect(Unit) { if (albums.albums.isEmpty() && albums.currentFolder == null) viewModel.refreshNetworkAlbums(null) }
+    val positionKey = "${mode}:${album?.name}:${albums.currentFolder}:${gallery.offset}"
     var previousPositionKey by rememberSaveable { mutableStateOf(positionKey) }
     LaunchedEffect(positionKey) {
         if (previousPositionKey != positionKey) {
@@ -640,28 +687,55 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (album != null) TextButton(viewModel::closeNetworkAlbum) { Text("返回") }
+                    if (canGoBack) TextButton(viewModel::closeNetworkAlbum) { Text("返回") }
                     Column(Modifier.weight(1f)) {
-                        Text(album?.displayName ?: "全部相册", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (album == null) "${albums.totalCount} 张壁纸" else "${gallery.totalCount} 张壁纸", style = MaterialTheme.typography.bodySmall,
+                        val headerTitle = when (mode) {
+                            NetworkGalleryMode.RECENT -> "近 30 天上新"
+                            NetworkGalleryMode.FAVORITES -> "我的收藏"
+                            NetworkGalleryMode.ALBUM -> album?.displayName ?: "相册"
+                            null -> albums.currentFolder?.substringAfterLast('/') ?: "全部相册"
+                        }
+                        val headerCount = if (mode == null) albums.totalCount else gallery.totalCount
+                        Text(headerTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("$headerCount 张壁纸", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton({ if (album == null) viewModel.refreshNetworkAlbums() else viewModel.refreshNetworkGallery() },
-                        enabled = !(if (album == null) albums.isLoading else gallery.isLoading)) { Text("刷新") }
+                    if (uiState.isAdminLoggedIn && (mode == null || mode == NetworkGalleryMode.ALBUM)) {
+                        TextButton(
+                            onClick = { uploadPickerLauncher.launch("image/*") },
+                            enabled = !uiState.isAdminBusy
+                        ) { Text(if (uiState.isAdminBusy) "上传中…" else "上传") }
+                    }
+                    TextButton({ if (mode == null) viewModel.refreshNetworkAlbums() else viewModel.refreshNetworkGallery() },
+                        enabled = !(if (mode == null) albums.isLoading else gallery.isLoading)) { Text("刷新") }
+                }
+                if (mode == null && albums.currentFolder == null) {
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        NeumorphicChip(selected = false, onClick = viewModel::openRecentGallery) {
+                            Text("近 30 天上新")
+                        }
+                        NeumorphicChip(selected = false, onClick = viewModel::openFavoritesGallery) {
+                            Text("我的收藏（${uiState.settings.favoriteNetworkNames.size}）")
+                        }
+                    }
                 }
             }
-            val loading = if (album == null) albums.isLoading else gallery.isLoading
-            val error = if (album == null) albums.error else gallery.error
+            val loading = if (mode == null) albums.isLoading else gallery.isLoading
+            val error = if (mode == null) albums.error else gallery.error
             if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             if (error.isNotBlank()) item {
                 Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text(error, color = MaterialTheme.colorScheme.onErrorContainer)
-                        TextButton({ if (album == null) viewModel.refreshNetworkAlbums() else viewModel.refreshNetworkGallery() }, enabled = !loading) { Text("重新加载") }
+                        TextButton({ if (mode == null) viewModel.refreshNetworkAlbums() else viewModel.refreshNetworkGallery() }, enabled = !loading) { Text("重新加载") }
                     }
                 }
             }
-            if (album == null) {
+            if (mode == null) {
                 items(albums.albums.chunked(columns)) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         row.forEach { item ->
@@ -689,7 +763,7 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    "${item.count} 张",
+                                    if (item.hasAlbums) "${item.count} 张 · 含子相册" else "${item.count} 张",
                                     Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -704,6 +778,8 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
                 items(gallery.wallpapers.chunked(columns)) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { item ->
+                            val isFav = item.fileName in uiState.settings.favoriteNetworkNames
+                            val isExcluded = item.fileName in uiState.settings.excludedNetworkNames
                             Box(
                                 Modifier
                                     .weight(1f)
@@ -715,8 +791,36 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
                                 GalleryImage(
                                     item.thumbnailUrl,
                                     item.fileName,
-                                    Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .alpha(if (isExcluded) 0.5f else 1f)
                                 )
+                                if (isFav) {
+                                    Surface(
+                                        Modifier.align(Alignment.TopEnd).padding(6.dp),
+                                        color = Color.Black.copy(alpha = 0.55f),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text("★", Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                            color = Color(0xFFFFD54F), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                val bottomTag = when {
+                                    isExcluded -> "已排除"
+                                    !item.postedAt.isNullOrBlank() -> item.postedAt.take(10)
+                                    else -> null
+                                }
+                                if (bottomTag != null) {
+                                    Surface(
+                                        Modifier.align(Alignment.BottomCenter).padding(6.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(bottomTag, Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -740,18 +844,47 @@ private fun NetworkAlbumsPage(uiState: WallpaperUiState, viewModel: WallpaperVie
                         NeumorphicButton(viewModel::nextNetworkGalleryPage, Modifier.weight(1f), enabled = !loading && gallery.hasNextPage) { Text("下一页") }
                     }
                 }
-                if (!loading && error.isBlank() && gallery.wallpapers.isEmpty()) item { EmptyState("相册还是空的", "返回挑选其他相册。") }
+                if (!loading && error.isBlank() && gallery.wallpapers.isEmpty()) {
+                    item {
+                        EmptyState(
+                            when (mode) {
+                                NetworkGalleryMode.RECENT -> "近 30 天暂无上新"
+                                NetworkGalleryMode.FAVORITES -> "还没有收藏的壁纸"
+                                NetworkGalleryMode.ALBUM -> "相册还是空的"
+                            },
+                            when (mode) {
+                                NetworkGalleryMode.FAVORITES -> "在图库预览页点击收藏，喜欢的壁纸会出现在这里。"
+                                else -> "返回挑选其他相册。"
+                            }
+                        )
+                    }
+                }
             }
         }
     }
     selected?.let { wallpaper ->
-        WallpaperPreview(wallpaper.fileName.substringAfterLast('/'), wallpaper.imageUrl, wallpaper.fileName,
-            uiState.settings, uiState.workStatus,
+        WallpaperPreview(
+            name = wallpaper.fileName.substringAfterLast('/'),
+            model = wallpaper.imageUrl,
+            focusKey = wallpaper.fileName,
+            settings = uiState.settings,
+            workStatus = uiState.workStatus,
             onDismiss = { selectedFileName = null },
             onApply = { target, crop, focus -> viewModel.setNetworkWallpaper(wallpaper.fileName, target, crop, focus) },
             downloadInProgress = wallpaper.fileName in uiState.downloadingFileNames,
             downloadMessage = uiState.downloadMessages[wallpaper.fileName].orEmpty(),
-            onDownload = { downloadWallpaper(wallpaper.fileName) })
+            onDownload = { downloadWallpaper(wallpaper.fileName) },
+            excluded = wallpaper.fileName in uiState.settings.excludedNetworkNames,
+            onToggleExcluded = { viewModel.toggleExcludedNetwork(wallpaper.fileName) },
+            isFavorite = wallpaper.fileName in uiState.settings.favoriteNetworkNames,
+            onToggleFavorite = { viewModel.toggleFavoriteNetwork(wallpaper.fileName) },
+            onDelete = if (uiState.isAdminLoggedIn) {
+                {
+                    selectedFileName = null
+                    viewModel.adminDeleteWallpaper(wallpaper.fileName)
+                }
+            } else null
+        )
     }
 }
 
@@ -843,6 +976,7 @@ private fun HistoryPage(settings: AppSettings, viewModel: WallpaperViewModel) {
                         surfaceColor = if (entry.success) neu.surface else MaterialTheme.colorScheme.errorContainer
                     )
             ) {
+                Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
@@ -879,6 +1013,26 @@ private fun HistoryPage(settings: AppSettings, viewModel: WallpaperViewModel) {
                         )
                     }
                 }
+                val netName = entry.networkFileName
+                if (netName != null) {
+                    val isFav = netName in settings.favoriteNetworkNames
+                    val isExcluded = netName in settings.excludedNetworkNames
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        TextButton({ viewModel.toggleFavoriteNetwork(netName) }) {
+                            Text(if (isFav) "★ 已收藏" else "☆ 收藏", style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton({ viewModel.toggleExcludedNetwork(netName) }) {
+                            Text(if (isExcluded) "恢复轮换" else "不再随机", style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton({ viewModel.downloadNetworkWallpaper(netName) }) {
+                            Text("保存原图", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                }
             }
         }
         if (settings.history.isEmpty()) item { EmptyState("暂无记录", "更换壁纸后会在这里显示") }
@@ -890,6 +1044,9 @@ private fun SettingsPage(
     settings: AppSettings,
     networkConnection: NetworkConnection,
     currentWifiSsid: String?,
+    connectionStatus: ServerConnectionStatus,
+    isAdminLoggedIn: Boolean,
+    isAdminBusy: Boolean,
     viewModel: WallpaperViewModel,
     updateState: AppUpdateState,
     onCheckForUpdates: () -> Unit,
@@ -972,8 +1129,18 @@ private fun SettingsPage(
                     settings.wifiSsid.orEmpty(),
                     networkConnection,
                     currentWifiSsid,
+                    connectionStatus,
                     viewModel::refreshNetworkConnection,
-                    viewModel::setApiBaseUrls
+                    viewModel::setApiBaseUrls,
+                    viewModel::testServerConnection
+                )
+            }
+            item {
+                AdminManagementCard(
+                    isLoggedIn = isAdminLoggedIn,
+                    isBusy = isAdminBusy,
+                    onLogin = viewModel::adminLogin,
+                    onLogout = viewModel::adminLogout
                 )
             }
             item { AppUpdateCard(updateState, onCheckForUpdates, onShowUpdate) }
@@ -1102,8 +1269,10 @@ private fun ApiBaseUrlCard(
     wifiSsid: String,
     connection: NetworkConnection,
     currentWifiSsid: String?,
+    connectionStatus: ServerConnectionStatus,
     onRefreshNetwork: () -> Unit,
-    onSave: (String, String, String) -> Unit
+    onSave: (String, String, String) -> Unit,
+    onTestConnection: (String) -> Unit
 ) {
     val context = LocalContext.current
     var wifiValue by rememberSaveable(wifiUrl) { mutableStateOf(wifiUrl) }
@@ -1215,14 +1384,95 @@ private fun ApiBaseUrlCard(
             singleLine = true
         )
         Spacer(Modifier.height(10.dp))
-        NeumorphicPrimaryButton(
-            onClick = { onSave(wifiValue, mobileValue, ssidValue) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = wifiValid && mobileValid &&
-                (NetworkWallpaperClient.normalizeBaseUrl(wifiValue) != wifiUrl ||
-                    NetworkWallpaperClient.normalizeBaseUrl(mobileValue) != mobileUrl ||
-                    ssidValue.trim() != wifiSsid)
-        ) { Text("保存接口网址") }
+        val activeDraftUrl = if (connection == NetworkConnection.WIFI &&
+            (ssidValue.isBlank() || ssidValue.trim() == currentWifiSsid)
+        ) wifiValue else mobileValue
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NeumorphicButton(
+                onClick = { onTestConnection(activeDraftUrl) },
+                modifier = Modifier.weight(1f),
+                enabled = !connectionStatus.isTesting && NetworkWallpaperClient.normalizeBaseUrl(activeDraftUrl) != null
+            ) { Text(if (connectionStatus.isTesting) "测试中…" else "测试连接") }
+            NeumorphicPrimaryButton(
+                onClick = { onSave(wifiValue, mobileValue, ssidValue) },
+                modifier = Modifier.weight(1f),
+                enabled = wifiValid && mobileValid &&
+                    (NetworkWallpaperClient.normalizeBaseUrl(wifiValue) != wifiUrl ||
+                        NetworkWallpaperClient.normalizeBaseUrl(mobileValue) != mobileUrl ||
+                        ssidValue.trim() != wifiSsid)
+            ) { Text("保存网址") }
+        }
+        if (connectionStatus.message.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                connectionStatus.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = when (connectionStatus.success) {
+                    true -> MaterialTheme.colorScheme.primary
+                    false -> MaterialTheme.colorScheme.error
+                    null -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdminManagementCard(
+    isLoggedIn: Boolean,
+    isBusy: Boolean,
+    onLogin: (String) -> Unit,
+    onLogout: () -> Unit
+) {
+    var showLoginDialog by rememberSaveable { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    SectionCard("服务端管理") {
+        Text(
+            if (isLoggedIn) "已登录管理员会话，可在网络图库直接上传新图片或删除壁纸。"
+            else "登录后可在图库内直接上传图片到服务端或删除壁纸（仅当前会话有效，不保存明文密码）。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(12.dp))
+        if (isLoggedIn) {
+            NeumorphicButton(onLogout, Modifier.fillMaxWidth(), enabled = !isBusy) {
+                Text("退出管理员登录")
+            }
+        } else {
+            NeumorphicButton({ showLoginDialog = true }, Modifier.fillMaxWidth(), enabled = !isBusy) {
+                Text(if (isBusy) "登录中…" else "登录服务端管理")
+            }
+        }
+    }
+    if (showLoginDialog) {
+        AlertDialog(
+            onDismissRequest = { showLoginDialog = false; password = "" },
+            title = { Text("登录服务端管理") },
+            text = {
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("管理密码") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val submitted = password
+                        password = ""
+                        showLoginDialog = false
+                        onLogin(submitted)
+                    },
+                    enabled = password.isNotBlank() && !isBusy
+                ) { Text("登录") }
+            },
+            dismissButton = {
+                TextButton({ showLoginDialog = false; password = "" }) { Text("取消") }
+            }
+        )
     }
 }
 

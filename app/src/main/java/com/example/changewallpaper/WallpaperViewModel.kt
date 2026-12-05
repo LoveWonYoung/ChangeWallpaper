@@ -25,10 +25,15 @@ data class WallpaperUiState(
     val settings: AppSettings = AppSettings(),
     val imagesByAlbum: Map<String, List<WallpaperImage>> = emptyMap(),
     val networkAlbums: NetworkAlbumsState = NetworkAlbumsState(),
+    val rootNetworkAlbums: List<NetworkAlbum> = emptyList(),
     val selectedNetworkAlbum: NetworkAlbum? = null,
+    val networkGalleryMode: NetworkGalleryMode? = null,
     val networkGallery: NetworkGalleryState = NetworkGalleryState(),
     val networkConnection: NetworkConnection = NetworkConnection.OTHER,
     val currentWifiSsid: String? = null,
+    val connectionStatus: ServerConnectionStatus = ServerConnectionStatus(),
+    val isAdminLoggedIn: Boolean = false,
+    val isAdminBusy: Boolean = false,
     val downloadingFileNames: Set<String> = emptySet(),
     val downloadMessages: Map<String, String> = emptyMap(),
     val isScanning: Boolean = false,
@@ -44,10 +49,15 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     private val _settings = MutableStateFlow(AppSettings())
     private val _images = MutableStateFlow<Map<String, List<WallpaperImage>>>(emptyMap())
     private val _networkAlbums = MutableStateFlow(NetworkAlbumsState())
+    private val _rootNetworkAlbums = MutableStateFlow<List<NetworkAlbum>>(emptyList())
     private val _selectedNetworkAlbum = MutableStateFlow<NetworkAlbum?>(null)
+    private val _networkGalleryMode = MutableStateFlow<NetworkGalleryMode?>(null)
     private val _networkGallery = MutableStateFlow(NetworkGalleryState())
     private val _networkConnection = MutableStateFlow(NetworkEndpointResolver.currentConnection(application))
     private val _currentWifiSsid = MutableStateFlow(NetworkEndpointResolver.currentSsid(application))
+    private val _connectionStatus = MutableStateFlow(ServerConnectionStatus())
+    private val _isAdminLoggedIn = MutableStateFlow(false)
+    private val _isAdminBusy = MutableStateFlow(false)
     private val _downloadingFileNames = MutableStateFlow<Set<String>>(emptySet())
     private val _downloadMessages = MutableStateFlow<Map<String, String>>(emptyMap())
     private val _scanning = MutableStateFlow(false)
@@ -152,11 +162,127 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
     fun setTarget(value: WallpaperTarget) = update { it.copy(target = value) }
     fun setSource(value: WallpaperSource) = update(reschedule = true) { it.copy(source = value, lastError = "") }
-    fun setNetworkMode(value: NetworkMode) = update {
-        it.copy(networkMode = value, networkAlbumName = if (value == NetworkMode.RANDOM) it.networkAlbumName else null)
+    fun setNetworkMode(value: NetworkMode) = update { it.copy(networkMode = value) }
+    fun setNetworkAlbum(name: String?) = update { it.copy(networkAlbumName = name) }
+    fun setLockNetworkAlbum(name: String?) = update { it.copy(lockNetworkAlbumName = name) }
+    fun setNetworkFavoritesOnly(enabled: Boolean) = update { it.copy(networkFavoritesOnly = enabled) }
+
+    fun toggleFavoriteNetwork(fileName: String) {
+        viewModelScope.launch {
+            var added = false
+            val updated = store.update { current ->
+                val favorites = current.favoriteNetworkNames.toMutableSet()
+                added = favorites.add(fileName)
+                if (!added) favorites.remove(fileName)
+                current.copy(
+                    favoriteNetworkNames = favorites,
+                    networkFavoritesOnly = if (favorites.isEmpty()) false else current.networkFavoritesOnly
+                )
+            }
+            message(if (added) "已加入我的收藏" else "已取消收藏")
+            if (_networkGalleryMode.value == NetworkGalleryMode.FAVORITES) {
+                loadFavoritesGalleryPage(_networkGallery.value.offset, updated.favoriteNetworkNames)
+            }
+        }
     }
-    fun setNetworkAlbum(name: String?) = update {
-        it.copy(networkAlbumName = name, networkMode = if (name == null) it.networkMode else NetworkMode.RANDOM)
+
+    fun toggleExcludedNetwork(fileName: String) {
+        viewModelScope.launch {
+            var excluded = false
+            store.update { current ->
+                val set = current.excludedNetworkNames.toMutableSet()
+                excluded = set.add(fileName)
+                if (!excluded) set.remove(fileName)
+                current.copy(excludedNetworkNames = set)
+            }
+            message(if (excluded) "已排除，自动轮换将尽量跳过该壁纸" else "已恢复参与轮换")
+        }
+    }
+
+    fun testServerConnection(url: String) {
+        if (_connectionStatus.value.isTesting) return
+        _connectionStatus.value = ServerConnectionStatus(isTesting = true, message = "正在测试连接…")
+        publish()
+        viewModelScope.launch {
+            _connectionStatus.value = NetworkWallpaperClient.testConnection(url)
+            publish()
+        }
+    }
+
+    fun adminLogin(password: String) {
+        if (_isAdminBusy.value) return
+        val apiBaseUrl = currentApiBaseUrl()
+        _isAdminBusy.value = true
+        publish()
+        viewModelScope.launch {
+            val ok = runCatching { NetworkWallpaperClient.adminLogin(apiBaseUrl, password) }.getOrDefault(false)
+            _isAdminLoggedIn.value = ok && NetworkWallpaperClient.isAdminLoggedIn(apiBaseUrl)
+            _isAdminBusy.value = false
+            message(if (_isAdminLoggedIn.value) "管理员登录成功" else "管理员密码错误或无法连接服务端")
+        }
+    }
+
+    fun adminLogout() {
+        val apiBaseUrl = currentApiBaseUrl()
+        viewModelScope.launch {
+            NetworkWallpaperClient.adminLogout(apiBaseUrl)
+            _isAdminLoggedIn.value = false
+            message("已退出管理员登录")
+        }
+    }
+
+    fun adminUploadImage(uri: Uri, folder: String) {
+        if (_isAdminBusy.value) return
+        val apiBaseUrl = currentApiBaseUrl()
+        _isAdminBusy.value = true
+        publish()
+        viewModelScope.launch {
+            runCatching {
+                val app = getApplication<Application>()
+                val doc = DocumentFile.fromSingleUri(app, uri)
+                val fileName = doc?.name?.takeIf(String::isNotBlank) ?: "upload_${System.currentTimeMillis()}.jpg"
+                val mimeType = doc?.type?.takeIf(String::isNotBlank) ?: "image/jpeg"
+                val bytes = withContext(Dispatchers.IO) {
+                    app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("无法读取所选图片")
+                }
+                NetworkWallpaperClient.adminUpload(apiBaseUrl, folder, fileName, mimeType, bytes)
+            }.onSuccess {
+                _isAdminBusy.value = false
+                message("图片上传成功")
+                refreshNetworkGallery()
+            }.onFailure { err ->
+                _isAdminBusy.value = false
+                _isAdminLoggedIn.value = NetworkWallpaperClient.isAdminLoggedIn(apiBaseUrl)
+                message("上传失败：${err.message ?: "未知错误"}")
+            }
+        }
+    }
+
+    fun adminDeleteWallpaper(fileName: String) {
+        if (_isAdminBusy.value) return
+        val apiBaseUrl = currentApiBaseUrl()
+        _isAdminBusy.value = true
+        publish()
+        viewModelScope.launch {
+            runCatching {
+                NetworkWallpaperClient.adminDelete(apiBaseUrl, fileName)
+            }.onSuccess {
+                _isAdminBusy.value = false
+                store.update { current ->
+                    current.copy(
+                        favoriteNetworkNames = current.favoriteNetworkNames - fileName,
+                        excludedNetworkNames = current.excludedNetworkNames - fileName
+                    )
+                }
+                message("已从服务端删除壁纸")
+                refreshNetworkGallery()
+            }.onFailure { err ->
+                _isAdminBusy.value = false
+                _isAdminLoggedIn.value = NetworkWallpaperClient.isAdminLoggedIn(apiBaseUrl)
+                message("删除失败：${err.message ?: "未知错误"}")
+            }
+        }
     }
     fun setApiBaseUrls(wifiUrl: String, mobileUrl: String, wifiSsid: String) {
         val wifi = NetworkWallpaperClient.normalizeBaseUrl(wifiUrl)
@@ -203,7 +329,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
             val updated = store.update(transform)
             _networkGallery.value = NetworkGalleryState(pageSize = updated.galleryPageSize)
             publish()
-            if (_selectedNetworkAlbum.value != null) loadNetworkGalleryPage(offset = 0)
+            if (_networkGalleryMode.value != null) loadNetworkGalleryPage(offset = 0)
         }
     }
 
@@ -368,22 +494,22 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun refreshNetworkAlbums() {
+    fun refreshNetworkAlbums(folder: String? = _networkAlbums.value.currentFolder) {
         if (_networkAlbums.value.isLoading) return
         val apiBaseUrl = currentApiBaseUrl()
-        _networkAlbums.value = _networkAlbums.value.copy(isLoading = true, error = "")
+        _isAdminLoggedIn.value = NetworkWallpaperClient.isAdminLoggedIn(apiBaseUrl)
+        _networkAlbums.value = _networkAlbums.value.copy(isLoading = true, currentFolder = folder, error = "")
         publish()
         viewModelScope.launch {
-            runCatching { NetworkWallpaperClient.fetchAlbums(apiBaseUrl) }
+            runCatching { NetworkWallpaperClient.fetchAlbums(apiBaseUrl, folder) }
                 .onSuccess { result ->
                     if (apiBaseUrl != currentApiBaseUrl()) return@onSuccess
                     _networkAlbums.value = result
+                    if (folder == null) _rootNetworkAlbums.value = result.albums
                     val selectedName = _selectedNetworkAlbum.value?.name
-                    if (selectedName != null) {
-                        _selectedNetworkAlbum.value = result.albums.firstOrNull { it.name == selectedName }
-                        if (_selectedNetworkAlbum.value == null) {
-                            _networkGallery.value = NetworkGalleryState()
-                        }
+                    if (selectedName != null && _networkGalleryMode.value == NetworkGalleryMode.ALBUM) {
+                        val updated = result.albums.firstOrNull { it.name == selectedName }
+                        if (updated != null) _selectedNetworkAlbum.value = updated
                     }
                 }
                 .onFailure { exception ->
@@ -397,21 +523,53 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun openNetworkAlbum(album: NetworkAlbum) {
+    fun openNetworkAlbum(album: NetworkAlbum, forcePhotos: Boolean = false) {
+        if (album.hasAlbums && !forcePhotos) {
+            _selectedNetworkAlbum.value = null
+            _networkGalleryMode.value = null
+            _networkGallery.value = NetworkGalleryState(pageSize = _settings.value.galleryPageSize)
+            publish()
+            refreshNetworkAlbums(album.name)
+            return
+        }
         _selectedNetworkAlbum.value = album
+        _networkGalleryMode.value = NetworkGalleryMode.ALBUM
         _networkGallery.value = NetworkGalleryState(pageSize = _settings.value.galleryPageSize)
         publish()
         loadNetworkGalleryPage(offset = 0)
     }
 
-    fun closeNetworkAlbum() {
+    fun openRecentGallery() {
         _selectedNetworkAlbum.value = null
+        _networkGalleryMode.value = NetworkGalleryMode.RECENT
         _networkGallery.value = NetworkGalleryState(pageSize = _settings.value.galleryPageSize)
         publish()
+        loadNetworkGalleryPage(offset = 0)
+    }
+
+    fun openFavoritesGallery() {
+        _selectedNetworkAlbum.value = null
+        _networkGalleryMode.value = NetworkGalleryMode.FAVORITES
+        _networkGallery.value = NetworkGalleryState(pageSize = _settings.value.galleryPageSize)
+        publish()
+        loadFavoritesGalleryPage(offset = 0)
+    }
+
+    fun closeNetworkAlbum() {
+        if (_networkGalleryMode.value != null) {
+            _selectedNetworkAlbum.value = null
+            _networkGalleryMode.value = null
+            _networkGallery.value = NetworkGalleryState(pageSize = _settings.value.galleryPageSize)
+            publish()
+            return
+        }
+        val currentFolder = _networkAlbums.value.currentFolder ?: return
+        val parent = currentFolder.substringBeforeLast('/', "").ifBlank { null }
+        refreshNetworkAlbums(parent)
     }
 
     fun refreshNetworkGallery() {
-        if (_selectedNetworkAlbum.value == null) refreshNetworkAlbums()
+        if (_networkGalleryMode.value == null) refreshNetworkAlbums(_networkAlbums.value.currentFolder)
         else loadNetworkGalleryPage(offset = 0)
     }
 
@@ -427,11 +585,66 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
         loadNetworkGalleryPage(state.offset + state.wallpapers.size)
     }
 
+    private fun loadFavoritesGalleryPage(
+        offset: Int,
+        favorites: Set<String> = _settings.value.favoriteNetworkNames
+    ) {
+        val pageSize = _settings.value.galleryPageSize
+        val apiBaseUrl = currentApiBaseUrl()
+        val sorted = favorites.sorted()
+        val safeOffset = if (offset >= sorted.size) 0 else offset
+        val slice = sorted.drop(safeOffset).take(pageSize)
+        _networkGallery.value = NetworkGalleryState(
+            isLoading = false,
+            wallpapers = slice.map { NetworkWallpaperClient.galleryItem(it, apiBaseUrl) },
+            totalCount = sorted.size,
+            offset = safeOffset,
+            pageSize = pageSize,
+            hasMore = safeOffset + slice.size < sorted.size
+        )
+        publish()
+    }
+
     private fun loadNetworkGalleryPage(offset: Int) {
-        val album = _selectedNetworkAlbum.value ?: return
+        val mode = _networkGalleryMode.value ?: return
+        if (mode == NetworkGalleryMode.FAVORITES) {
+            loadFavoritesGalleryPage(offset)
+            return
+        }
         if (_networkGallery.value.isLoading) return
         val pageSize = _networkGallery.value.pageSize
         val apiBaseUrl = currentApiBaseUrl()
+        if (mode == NetworkGalleryMode.RECENT) {
+            _networkGallery.value = _networkGallery.value.copy(isLoading = true, error = "")
+            publish()
+            viewModelScope.launch {
+                runCatching { NetworkWallpaperClient.fetchRecentPage(offset, pageSize, apiBaseUrl) }
+                    .onSuccess { page ->
+                        if (apiBaseUrl != currentApiBaseUrl() || _networkGalleryMode.value != NetworkGalleryMode.RECENT ||
+                            _networkGallery.value.pageSize != pageSize
+                        ) return@onSuccess
+                        _networkGallery.value = NetworkGalleryState(
+                            wallpapers = page.items,
+                            totalCount = page.total,
+                            offset = page.offset,
+                            pageSize = page.limit,
+                            hasMore = page.hasMore
+                        )
+                    }
+                    .onFailure { exception ->
+                        if (apiBaseUrl != currentApiBaseUrl() || _networkGalleryMode.value != NetworkGalleryMode.RECENT ||
+                            _networkGallery.value.pageSize != pageSize
+                        ) return@onFailure
+                        _networkGallery.value = _networkGallery.value.copy(
+                            isLoading = false,
+                            error = exception.message ?: "无法加载近 30 天壁纸"
+                        )
+                    }
+                publish()
+            }
+            return
+        }
+        val album = _selectedNetworkAlbum.value ?: return
         _networkGallery.value = _networkGallery.value.copy(isLoading = true, error = "")
         publish()
         viewModelScope.launch {
@@ -548,8 +761,11 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun clearNetworkGallery() {
         _selectedNetworkAlbum.value = null
+        _networkGalleryMode.value = null
         _networkGallery.value = NetworkGalleryState(pageSize = _settings.value.galleryPageSize)
         _networkAlbums.value = NetworkAlbumsState()
+        _rootNetworkAlbums.value = emptyList()
+        _isAdminLoggedIn.value = NetworkWallpaperClient.isAdminLoggedIn(currentApiBaseUrl())
         gachaPageCache.clear()
         publish()
     }
@@ -701,10 +917,15 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
             settings = _settings.value,
             imagesByAlbum = _images.value,
             networkAlbums = _networkAlbums.value,
+            rootNetworkAlbums = _rootNetworkAlbums.value,
             selectedNetworkAlbum = _selectedNetworkAlbum.value,
+            networkGalleryMode = _networkGalleryMode.value,
             networkGallery = _networkGallery.value,
             networkConnection = _networkConnection.value,
             currentWifiSsid = _currentWifiSsid.value,
+            connectionStatus = _connectionStatus.value,
+            isAdminLoggedIn = _isAdminLoggedIn.value,
+            isAdminBusy = _isAdminBusy.value,
             downloadingFileNames = _downloadingFileNames.value,
             downloadMessages = _downloadMessages.value,
             isScanning = _scanning.value,

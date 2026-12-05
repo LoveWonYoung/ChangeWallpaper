@@ -90,6 +90,10 @@ class SettingsStore private constructor(private val context: Context) {
         put("wifiSsid", settings.wifiSsid)
         put("networkMode", settings.networkMode.storedValue)
         put("networkAlbumName", settings.networkAlbumName)
+        put("lockNetworkAlbumName", settings.lockNetworkAlbumName)
+        put("networkFavoritesOnly", settings.networkFavoritesOnly)
+        put("favoriteNetworkNames", JSONArray(settings.favoriteNetworkNames.toList()))
+        put("excludedNetworkNames", JSONArray(settings.excludedNetworkNames.toList()))
         put("galleryColumns", settings.galleryColumns)
         put("galleryRows", settings.galleryRows)
         put("albums", JSONArray().apply {
@@ -131,6 +135,7 @@ class SettingsStore private constructor(private val context: Context) {
                     put("target", entry.target.storedValue)
                     put("success", entry.success)
                     put("message", entry.message)
+                    put("networkFileName", entry.networkFileName)
                 })
             }
         })
@@ -195,6 +200,10 @@ class SettingsStore private constructor(private val context: Context) {
                 wifiSsid = json.optNullableString("wifiSsid"),
                 networkMode = NetworkMode.from(json.optString("networkMode")),
                 networkAlbumName = json.optNullableString("networkAlbumName"),
+                lockNetworkAlbumName = json.optNullableString("lockNetworkAlbumName"),
+                networkFavoritesOnly = json.optBoolean("networkFavoritesOnly", false),
+                favoriteNetworkNames = json.optJSONArray("favoriteNetworkNames").toStringSet(),
+                excludedNetworkNames = json.optJSONArray("excludedNetworkNames").toStringSet(),
                 galleryColumns = json.optInt("galleryColumns", 3).coerceIn(2, 4),
                 galleryRows = json.optInt("galleryRows", 6).coerceIn(3, 8),
                 albums = albums,
@@ -216,7 +225,8 @@ class SettingsStore private constructor(private val context: Context) {
                         imageUri = item.optString("imageUri"),
                         target = WallpaperTarget.from(item.optString("target")),
                         success = item.optBoolean("success"),
-                        message = item.optString("message")
+                        message = item.optString("message"),
+                        networkFileName = item.optNullableString("networkFileName")
                     ).let(NetworkWallpaperClient::normalizeHistoryEntry)
                 },
                 activeHoursEnabled = json.optBoolean("activeHoursEnabled", false),

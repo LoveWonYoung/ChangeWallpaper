@@ -81,7 +81,10 @@ internal fun WallpaperPreview(
     downloadMessage: String = "",
     onDownload: (() -> Unit)? = null,
     excluded: Boolean? = null,
-    onToggleExcluded: (() -> Unit)? = null
+    onToggleExcluded: (() -> Unit)? = null,
+    isFavorite: Boolean? = null,
+    onToggleFavorite: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var target by rememberSaveable(model) { mutableStateOf(settings.target) }
@@ -265,8 +268,28 @@ internal fun WallpaperPreview(
                 }
             }
         ) { Text("焦点居中") }
+        if (isFavorite != null && onToggleFavorite != null) {
+            TextButton(onToggleFavorite) { Text(if (isFavorite) "★ 已收藏（点击取消）" else "☆ 收藏这张壁纸") }
+        }
         if (excluded != null && onToggleExcluded != null) {
             TextButton(onToggleExcluded) { Text(if (excluded) "恢复参与自动轮播" else "从自动轮播中排除") }
+        }
+        if (onDelete != null) {
+            var confirmDelete by remember { mutableStateOf(false) }
+            TextButton({ confirmDelete = true }) { Text("从服务端删除", color = MaterialTheme.colorScheme.error) }
+            if (confirmDelete) {
+                AlertDialog(
+                    onDismissRequest = { confirmDelete = false },
+                    title = { Text("确认删除壁纸") },
+                    text = { Text("将从服务器永久删除“$name”，此操作不可恢复。") },
+                    confirmButton = {
+                        TextButton({ confirmDelete = false; onDelete() }) {
+                            Text("确认删除", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = { TextButton({ confirmDelete = false }) { Text("取消") } }
+                )
+            }
         }
     }
     val applyAction: @Composable () -> Unit = {

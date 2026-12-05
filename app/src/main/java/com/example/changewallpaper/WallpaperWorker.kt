@@ -235,49 +235,74 @@ class WallpaperWorker(
         val command = runCatching {
             RunCommand.valueOf(inputData.getString(KEY_COMMAND) ?: RunCommand.NEXT.name)
         }.getOrDefault(RunCommand.NEXT)
-        val mode = if (command == RunCommand.RANDOM || settings.networkAlbumName != null) {
-            NetworkMode.RANDOM
-        } else settings.networkMode
+        val mode = if (command == RunCommand.RANDOM) NetworkMode.RANDOM else settings.networkMode
         val apiBaseUrl = NetworkEndpointResolver.currentBaseUrl(applicationContext, settings)
-        return try {
-            val downloaded = if (fileName == null) {
-                if (command == RunCommand.PREVIOUS) {
-                    NetworkWallpaperClient.previousDownload(applicationContext, settings.networkAlbumName, apiBaseUrl)
-                        ?: NetworkWallpaperClient.downloadCurrent(applicationContext, mode, apiBaseUrl, settings.networkAlbumName)
-                } else {
-                    NetworkWallpaperClient.downloadCurrent(applicationContext, mode, apiBaseUrl, settings.networkAlbumName)
+        val targets = if (fileName != null || settings.networkFavoritesOnly) {
+            listOf(settings.target)
+        } else {
+            when (settings.target) {
+                WallpaperTarget.HOME -> listOf(WallpaperTarget.HOME)
+                WallpaperTarget.LOCK -> listOf(WallpaperTarget.LOCK)
+                WallpaperTarget.BOTH -> {
+                    if (settings.networkAlbumFor(WallpaperTarget.HOME) == settings.networkAlbumFor(WallpaperTarget.LOCK)) {
+                        listOf(WallpaperTarget.BOTH)
+                    } else listOf(WallpaperTarget.HOME, WallpaperTarget.LOCK)
                 }
-            } else {
-                NetworkWallpaperClient.downloadGalleryImage(applicationContext, fileName, apiBaseUrl)
             }
-            val cropFocus = fileName?.let { settings.cropFocuses[it] }
-                ?: settings.cropFocusFor(downloaded.historyUrl)
-            WallpaperRenderer.apply(
-                applicationContext,
-                downloaded.image,
-                settings.cropMode,
-                settings.target,
-                settings.desktopProtectionEnabled,
-                cropFocus
-            )
-            val entry = HistoryEntry(
-                timestamp = System.currentTimeMillis(),
-                imageName = downloaded.image.name,
-                imageUri = downloaded.historyUrl,
-                target = settings.target,
-                success = true
-            )
-            store.update { current ->
-                current.copy(
-                    history = (listOf(entry) + current.history).take(MAX_HISTORY),
-                    // A later automatic download of these bytes uses the same snapshot key.
-                    cropFocuses = if (fileName != null) current.cropFocuses + (downloaded.historyUrl to cropFocus)
-                        else current.cropFocuses,
-                    lastError = ""
+        }
+        return try {
+            var lastEntry: HistoryEntry? = null
+            for (target in targets) {
+                val folder = settings.networkAlbumFor(target)
+                val downloaded = if (fileName != null) {
+                    NetworkWallpaperClient.downloadGalleryImage(applicationContext, fileName, apiBaseUrl)
+                } else if (settings.networkFavoritesOnly && settings.favoriteNetworkNames.isNotEmpty()) {
+                    val pool = settings.favoriteNetworkNames
+                        .filterNot { it in settings.excludedNetworkNames }
+                        .ifEmpty { settings.favoriteNetworkNames.toList() }
+                    val lastNetworkName = settings.history.firstOrNull { it.success }?.networkFileName
+                    val candidates = pool.filterNot { it == lastNetworkName }.ifEmpty { pool }
+                    val picked = candidates.random()
+                    NetworkWallpaperClient.downloadGalleryImage(applicationContext, picked, apiBaseUrl)
+                } else if (command == RunCommand.PREVIOUS) {
+                    NetworkWallpaperClient.previousDownload(applicationContext, folder, apiBaseUrl)
+                        ?: downloadWithExclusionSkip(mode, apiBaseUrl, folder, settings.excludedNetworkNames)
+                } else {
+                    downloadWithExclusionSkip(mode, apiBaseUrl, folder, settings.excludedNetworkNames)
+                }
+                val resolvedName = fileName ?: downloaded.networkFileName
+                val cropFocus = resolvedName?.let { settings.cropFocuses[it] }
+                    ?: settings.cropFocusFor(downloaded.historyUrl)
+                WallpaperRenderer.apply(
+                    applicationContext,
+                    downloaded.image,
+                    settings.cropMode,
+                    target,
+                    settings.desktopProtectionEnabled,
+                    cropFocus
                 )
+                val entry = HistoryEntry(
+                    timestamp = System.currentTimeMillis(),
+                    imageName = downloaded.image.name,
+                    imageUri = downloaded.historyUrl,
+                    target = target,
+                    success = true,
+                    networkFileName = resolvedName
+                )
+                store.update { current ->
+                    current.copy(
+                        history = (listOf(entry) + current.history).take(MAX_HISTORY),
+                        // A later automatic download of these bytes uses the same snapshot key.
+                        cropFocuses = if (resolvedName != null) current.cropFocuses + (downloaded.historyUrl to cropFocus)
+                            else current.cropFocuses,
+                        lastError = ""
+                    )
+                }
+                lastEntry = entry
             }
-            if (settings.notificationsEnabled) showNotification(entry)
-            Result.success(output("已从网络更换为 ${entry.imageName}"))
+            val finalEntry = lastEntry ?: return Result.failure(output("未能获取网络壁纸"))
+            if (settings.notificationsEnabled) showNotification(finalEntry)
+            Result.success(output("已从网络更换为 ${finalEntry.imageName}"))
         } catch (exception: WallpaperChangeDeferredException) {
             throw exception
         } catch (exception: kotlinx.coroutines.CancellationException) {
@@ -294,6 +319,23 @@ class WallpaperWorker(
             recordNetworkFailure(store, message)
             if (!isRecurringRun() && runAttemptCount < 1) Result.retry() else Result.failure(output(message))
         }
+    }
+
+    private suspend fun downloadWithExclusionSkip(
+        mode: NetworkMode,
+        apiBaseUrl: String,
+        folder: String?,
+        excludedNames: Set<String>
+    ): DownloadedWallpaper {
+        val maxAttempts = if (mode == NetworkMode.CURRENT || excludedNames.isEmpty()) 1 else 3
+        var latest: DownloadedWallpaper? = null
+        repeat(maxAttempts) {
+            val downloaded = NetworkWallpaperClient.downloadCurrent(applicationContext, mode, apiBaseUrl, folder)
+            latest = downloaded
+            val name = downloaded.networkFileName
+            if (name == null || name !in excludedNames) return downloaded
+        }
+        return requireNotNull(latest)
     }
 
     private suspend fun recordNetworkFailure(store: SettingsStore, message: String) {

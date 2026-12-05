@@ -4,7 +4,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class NetworkWallpaperClientTest {
@@ -66,15 +65,34 @@ class NetworkWallpaperClientTest {
     }
 
     @Test
-    fun `random URL selects and encodes a network album`() {
-        val url = NetworkWallpaperClient.endpointUrl(NetworkMode.RANDOM, folder = "IDOL / IU")
+    fun `endpoint URL selects and encodes a network album for all modes`() {
+        val randomUrl = NetworkWallpaperClient.endpointUrl(NetworkMode.RANDOM, folder = "IDOL / IU")
+        assertEquals("IDOL / IU", randomUrl.toHttpUrl().queryParameter("folder"))
+        assertEquals("random", randomUrl.toHttpUrl().pathSegments.last())
+        assertFalse(randomUrl.contains("folder=IDOL / IU"))
 
-        assertEquals("IDOL / IU", url.toHttpUrl().queryParameter("folder"))
-        assertEquals("random", url.toHttpUrl().pathSegments.last())
-        assertFalse(url.contains("folder=IDOL / IU"))
-        assertThrows(IllegalArgumentException::class.java) {
-            NetworkWallpaperClient.endpointUrl(NetworkMode.CURRENT, folder = "IU")
-        }
+        val currentUrl = NetworkWallpaperClient.endpointUrl(NetworkMode.CURRENT, folder = "IU")
+        assertEquals("IU", currentUrl.toHttpUrl().queryParameter("folder"))
+        assertEquals("current", currentUrl.toHttpUrl().pathSegments.last())
+
+        val nextUrl = NetworkWallpaperClient.endpointUrl(NetworkMode.NEXT, folder = "IU")
+        assertEquals("IU", nextUrl.toHttpUrl().queryParameter("folder"))
+        assertEquals("next", nextUrl.toHttpUrl().pathSegments.last())
+    }
+
+    @Test
+    fun `cover thumbnail appends size cover query`() {
+        val url = NetworkWallpaperClient.thumbnailUrl("idol/a.jpg", cover = true)
+        assertEquals("cover", url.toHttpUrl().queryParameter("size"))
+    }
+
+    @Test
+    fun `decodeWallpaperNameHeader decodes percent-encoded UTF-8 without turning plus into space`() {
+        assertEquals(
+            "相册/a+b c.jpg",
+            NetworkWallpaperClient.decodeWallpaperNameHeader("%E7%9B%B8%E5%86%8C%2Fa+b%20c.jpg")
+        )
+        assertEquals(null, NetworkWallpaperClient.decodeWallpaperNameHeader("  "))
     }
 
     @Test
